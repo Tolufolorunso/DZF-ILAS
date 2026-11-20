@@ -26,6 +26,7 @@ export interface ISystemSetting {
   externalAttendanceApiKey?: string;
   externalAttendanceAttributedStaff?: string;
   externalAttendanceKeyGeneratedAt?: Date;
+  externalAttendanceKeyRevokedAt?: Date;
   updatedBy?: string;
   createdAt?: Date;
   updatedAt?: Date;
@@ -47,6 +48,7 @@ export interface ISystemSettingDocument extends Document<string> {
   externalAttendanceApiKey?: string;
   externalAttendanceAttributedStaff?: string;
   externalAttendanceKeyGeneratedAt?: Date;
+  externalAttendanceKeyRevokedAt?: Date;
   updatedBy?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -122,6 +124,9 @@ const SystemSettingSchema = new Schema<ISystemSettingDocument>(
       default: 'Academy Instructor',
     },
     externalAttendanceKeyGeneratedAt: {
+      type: Date,
+    },
+    externalAttendanceKeyRevokedAt: {
       type: Date,
     },
     updatedBy: {

@@ -92,6 +92,17 @@ export async function getSystemSettings(): Promise<ISystemSettingsDTO> {
     });
   }
 
+  // Persistent auto-initialization: ensure an active attendance API key exists unless explicitly revoked
+  if (!setting.externalAttendanceApiKey && !setting.externalAttendanceKeyRevokedAt) {
+    const rawKey = `dzf_live_${crypto.randomBytes(24).toString('hex')}`;
+    setting.externalAttendanceApiKey = rawKey;
+    setting.externalAttendanceKeyGeneratedAt = new Date();
+    if (!setting.externalAttendanceAttributedStaff) {
+      setting.externalAttendanceAttributedStaff = 'Academy Instructor';
+    }
+    await setting.save();
+  }
+
   return {
     emergencyCirculationLock: setting.emergencyCirculationLock,
     circulationLockReason: setting.circulationLockReason || '',
@@ -120,6 +131,9 @@ export async function getSystemSettings(): Promise<ISystemSettingsDTO> {
     externalAttendanceAttributedStaff: setting.externalAttendanceAttributedStaff || 'Academy Instructor',
     externalAttendanceKeyGeneratedAt: setting.externalAttendanceKeyGeneratedAt
       ? setting.externalAttendanceKeyGeneratedAt.toISOString()
+      : null,
+    externalAttendanceKeyRevokedAt: setting.externalAttendanceKeyRevokedAt
+      ? setting.externalAttendanceKeyRevokedAt.toISOString()
       : null,
     updatedAt: setting.updatedAt.toISOString(),
   };
@@ -204,6 +218,9 @@ export async function toggleCirculationLock(params: {
     externalAttendanceKeyGeneratedAt: setting.externalAttendanceKeyGeneratedAt
       ? setting.externalAttendanceKeyGeneratedAt.toISOString()
       : null,
+    externalAttendanceKeyRevokedAt: setting.externalAttendanceKeyRevokedAt
+      ? setting.externalAttendanceKeyRevokedAt.toISOString()
+      : null,
     updatedAt: setting.updatedAt.toISOString(),
   };
 }
@@ -231,6 +248,7 @@ export async function generateAttendanceApiKey(params: {
   }
 
   setting.externalAttendanceApiKey = rawKey;
+  setting.externalAttendanceKeyRevokedAt = undefined;
   if (params.attributedStaff && params.attributedStaff.trim()) {
     setting.externalAttendanceAttributedStaff = params.attributedStaff.trim();
   } else if (!setting.externalAttendanceAttributedStaff) {
@@ -309,6 +327,69 @@ export async function updateAttendanceApiConfig(params: {
 
   return {
     attributedStaff: cleanStaff,
+  };
+}
+
+/**
+ * Revokes the secret External Attendance API Key.
+ */
+export async function revokeAttendanceApiKey(params: {
+  performedBy: string;
+  performedByRole: string;
+  ipAddress?: string;
+}): Promise<{
+  success: boolean;
+  message: string;
+  revokedAt: string;
+}> {
+  await connectDB();
+  const now = new Date();
+
+  let setting = await SystemSetting.findById('default');
+  if (!setting) {
+    setting = new SystemSetting({ _id: 'default' });
+  }
+
+  const previousKeyPrefix = setting.externalAttendanceApiKey
+    ? setting.externalAttendanceApiKey.substring(0, 14) + '...'
+    : 'none';
+
+  setting.externalAttendanceApiKey = '';
+  setting.externalAttendanceKeyRevokedAt = now;
+  setting.updatedBy = params.performedBy;
+  await setting.save();
+
+  await logAuditEvent({
+    action: 'REVOKE_EXTERNAL_ATTENDANCE_API_KEY',
+    performedBy: params.performedBy,
+    performedByRole: params.performedByRole,
+    targetEntity: 'SystemSetting',
+    targetId: 'default',
+    ipAddress: params.ipAddress,
+    details: {
+      previousKeyPrefix,
+      attributedStaff: setting.externalAttendanceAttributedStaff,
+      revokedAt: now.toISOString(),
+    },
+  });
+
+  const { recordDailyAction } = await import('@/lib/audit/dailyActionService');
+  await recordDailyAction({
+    actionType: 'cohort_action',
+    actionTitle: `Revoked External Attendance API Key (previously ${previousKeyPrefix})`,
+    performedBy: params.performedBy,
+    performedByName: params.performedBy,
+    performedByRole: params.performedByRole,
+    targetEntity: 'SystemSetting',
+    targetId: 'default',
+    reversiblePayload: {},
+    isReversible: false,
+  }).catch((err) => console.warn('[DAILY_ACTION_LOG_WARN]', err));
+
+  return {
+    success: true,
+    message: 'External Attendance API Key revoked successfully.',
+    revokedAt: now.toISOString(),
   };
 }
 

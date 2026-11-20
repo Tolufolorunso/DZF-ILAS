@@ -39,6 +39,7 @@ export interface ISystemSettingsDTO {
   externalAttendanceApiKey?: string;
   externalAttendanceAttributedStaff?: string;
   externalAttendanceKeyGeneratedAt?: string | null;
+  externalAttendanceKeyRevokedAt?: string | null;
   updatedAt: string;
 }
 

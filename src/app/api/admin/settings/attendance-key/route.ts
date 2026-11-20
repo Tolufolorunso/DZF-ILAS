@@ -5,6 +5,7 @@ import {
   getSystemSettings,
   generateAttendanceApiKey,
   updateAttendanceApiConfig,
+  revokeAttendanceApiKey,
 } from '@/lib/admin/service';
 
 export const dynamic = 'force-dynamic';
@@ -25,11 +26,14 @@ export async function GET(req: NextRequest) {
     }
 
     const settings = await getSystemSettings();
+    const isRevoked = Boolean(!settings.externalAttendanceApiKey && settings.externalAttendanceKeyRevokedAt);
     return NextResponse.json({
       success: true,
       apiKey: settings.externalAttendanceApiKey || '',
       attributedStaff: settings.externalAttendanceAttributedStaff || 'Academy Instructor',
       generatedAt: settings.externalAttendanceKeyGeneratedAt || null,
+      revokedAt: settings.externalAttendanceKeyRevokedAt || null,
+      isRevoked,
     });
   } catch (error) {
     console.error('[ADMIN_GET_ATTENDANCE_KEY_ERROR]', error);
@@ -103,8 +107,18 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    if (action === 'revoke') {
+      const result = await revokeAttendanceApiKey({
+        performedBy: user.username,
+        performedByRole: user.role,
+        ipAddress,
+      });
+
+      return NextResponse.json(result);
+    }
+
     return NextResponse.json(
-      { success: false, error: `Invalid action "${action}". Expected "generate", "regenerate", or "update_staff".` },
+      { success: false, error: `Invalid action "${action}". Expected "generate", "regenerate", "update_staff", or "revoke".` },
       { status: 400 }
     );
   } catch (error) {

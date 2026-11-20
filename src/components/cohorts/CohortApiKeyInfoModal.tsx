@@ -41,6 +41,7 @@ export function CohortApiKeyInfoModal({
 }: CohortApiKeyInfoModalProps) {
   const [apiKey, setApiKey] = React.useState<string>('');
   const [attributedStaff, setAttributedStaff] = React.useState<string>('');
+  const [isRevoked, setIsRevoked] = React.useState<boolean>(false);
   const [loading, setLoading] = React.useState<boolean>(false);
   const [showKey, setShowKey] = React.useState<boolean>(false);
   const [copied, setCopied] = React.useState<boolean>(false);
@@ -56,6 +57,7 @@ export function CohortApiKeyInfoModal({
           if (data.success) {
             setApiKey(data.apiKey || '');
             setAttributedStaff(data.attributedStaff || 'Academy Instructor');
+            setIsRevoked(Boolean(data.isRevoked));
           } else {
             setError(data.error || 'Failed to load API key');
           }
@@ -173,11 +175,18 @@ export function CohortApiKeyInfoModal({
                   },
                 }}
               />
+            ) : isRevoked ? (
+              <Alert severity="error" sx={{ fontSize: '0.8rem', borderRadius: '8px' }}>
+                The External Attendance API Key has been <strong>revoked</strong> by an administrator.{' '}
+                <Link href="/dashboard/admin" style={{ fontWeight: 700, color: 'inherit' }}>
+                  Visit Admin Control Center to generate a new key.
+                </Link>
+              </Alert>
             ) : (
               <Alert severity="warning" sx={{ fontSize: '0.8rem', borderRadius: '8px' }}>
-                No API Key generated yet.{' '}
+                No API Key active.{' '}
                 <Link href="/dashboard/admin" style={{ fontWeight: 700, color: 'inherit' }}>
-                  Visit Admin Control Center to generate one.
+                  Visit Admin Control Center to configure one.
                 </Link>
               </Alert>
             )}

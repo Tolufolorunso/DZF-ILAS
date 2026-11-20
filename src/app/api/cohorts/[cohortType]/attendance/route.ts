@@ -52,6 +52,16 @@ async function authenticateRequest(req: NextRequest): Promise<{
         isApiKey: true,
       };
     }
+
+    if (setting && !setting.externalAttendanceApiKey && setting.externalAttendanceKeyRevokedAt) {
+      return {
+        authenticated: false,
+        actor: '',
+        isApiKey: true,
+        error: 'External Attendance API Key has been revoked by an administrator. Please contact an admin.',
+      };
+    }
+
     return {
       authenticated: false,
       actor: '',

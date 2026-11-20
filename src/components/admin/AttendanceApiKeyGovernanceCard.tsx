@@ -48,12 +48,17 @@ export function AttendanceApiKeyGovernanceCard({
   const [generatedAt, setGeneratedAt] = React.useState<string | null>(
     settings?.externalAttendanceKeyGeneratedAt || null
   );
+  const [revokedAt, setRevokedAt] = React.useState<string | null>(
+    settings?.externalAttendanceKeyRevokedAt || null
+  );
 
   const [showKey, setShowKey] = React.useState<boolean>(false);
   const [copied, setCopied] = React.useState<boolean>(false);
   const [savingStaff, setSavingStaff] = React.useState<boolean>(false);
   const [regenerating, setRegenerating] = React.useState<boolean>(false);
+  const [revoking, setRevoking] = React.useState<boolean>(false);
   const [confirmDialogOpen, setConfirmDialogOpen] = React.useState<boolean>(false);
+  const [revokeDialogOpen, setRevokeDialogOpen] = React.useState<boolean>(false);
   const [showCurlSnippet, setShowCurlSnippet] = React.useState<boolean>(false);
   const [feedback, setFeedback] = React.useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
@@ -67,6 +72,9 @@ export function AttendanceApiKeyGovernanceCard({
     }
     if (settings?.externalAttendanceKeyGeneratedAt !== undefined) {
       setGeneratedAt(settings.externalAttendanceKeyGeneratedAt);
+    }
+    if (settings?.externalAttendanceKeyRevokedAt !== undefined) {
+      setRevokedAt(settings.externalAttendanceKeyRevokedAt);
     }
   }, [settings]);
 
@@ -143,6 +151,7 @@ export function AttendanceApiKeyGovernanceCard({
       setApiKey(data.apiKey);
       setAttributedStaff(data.attributedStaff);
       setGeneratedAt(data.generatedAt);
+      setRevokedAt(null);
       setShowKey(true);
       setConfirmDialogOpen(false);
 
@@ -151,6 +160,7 @@ export function AttendanceApiKeyGovernanceCard({
           externalAttendanceApiKey: data.apiKey,
           externalAttendanceAttributedStaff: data.attributedStaff,
           externalAttendanceKeyGeneratedAt: data.generatedAt,
+          externalAttendanceKeyRevokedAt: null,
         });
       }
 
@@ -175,6 +185,55 @@ export function AttendanceApiKeyGovernanceCard({
       }
     } finally {
       setRegenerating(false);
+    }
+  };
+
+  const handleRevokeKey = async () => {
+    setRevoking(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/admin/settings/attendance-key', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'revoke' }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to revoke API Key');
+      }
+
+      setApiKey('');
+      setRevokedAt(data.revokedAt);
+      setShowKey(false);
+      setRevokeDialogOpen(false);
+
+      if (onSettingsUpdated) {
+        onSettingsUpdated({
+          externalAttendanceApiKey: '',
+          externalAttendanceKeyRevokedAt: data.revokedAt,
+        });
+      }
+
+      setFeedback({
+        type: 'success',
+        message: 'External Attendance API Key has been revoked. External attendance access is disabled until a new key is generated.',
+      });
+
+      if (onNotification) {
+        onNotification({
+          type: 'success',
+          message: 'External Attendance API Key revoked.',
+        });
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setFeedback({ type: 'error', message: msg });
+      if (onNotification) {
+        onNotification({ type: 'error', message: msg });
+      }
+    } finally {
+      setRevoking(false);
     }
   };
 
@@ -214,10 +273,16 @@ export function AttendanceApiKeyGovernanceCard({
           </Box>
         </Box>
         <DZFBadge
-          variant={apiKey ? 'success' : 'warning'}
-          label={apiKey ? 'API KEY ACTIVE' : 'KEY NOT GENERATED'}
+          variant={apiKey ? 'success' : revokedAt ? 'error' : 'warning'}
+          label={apiKey ? 'API KEY ACTIVE' : revokedAt ? 'KEY REVOKED / INACTIVE' : 'KEY NOT GENERATED'}
         />
       </Box>
+
+      {revokedAt && !apiKey && (
+        <Alert severity="error" sx={{ mb: 2.5, borderRadius: '10px', fontSize: '0.85rem' }}>
+          The External Attendance API Key was <strong>revoked</strong> on {new Date(revokedAt).toLocaleString()}. External platforms and barcode scanners cannot submit cohort attendance until an administrator generates a new key.
+        </Alert>
+      )}
 
       {feedback && (
         <Alert
@@ -315,24 +380,34 @@ export function AttendanceApiKeyGovernanceCard({
             />
 
             {apiKey ? (
-              <DZFButton
-                variant="danger"
-                size="small"
-                onClick={() => setConfirmDialogOpen(true)}
-                disabled={regenerating}
-                startIcon={<RefreshIcon size={16} />}
-              >
-                Regenerate Key
-              </DZFButton>
+              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                <DZFButton
+                  variant="secondary"
+                  size="small"
+                  onClick={() => setConfirmDialogOpen(true)}
+                  disabled={regenerating || revoking}
+                  startIcon={<RefreshIcon size={16} />}
+                >
+                  Regenerate Key
+                </DZFButton>
+                <DZFButton
+                  variant="danger"
+                  size="small"
+                  onClick={() => setRevokeDialogOpen(true)}
+                  disabled={regenerating || revoking}
+                >
+                  Revoke Key
+                </DZFButton>
+              </Box>
             ) : (
               <DZFButton
                 variant="primary"
                 size="small"
                 onClick={handleGenerateOrRotateKey}
-                disabled={regenerating}
+                disabled={regenerating || revoking}
                 startIcon={regenerating ? <CircularProgress size={16} /> : <KeyIcon size={16} />}
               >
-                {regenerating ? 'Generating...' : 'Generate Initial Key'}
+                {regenerating ? 'Generating...' : revokedAt ? 'Generate New Key' : 'Generate Initial Key'}
               </DZFButton>
             )}
           </Box>
@@ -427,6 +502,39 @@ export function AttendanceApiKeyGovernanceCard({
             startIcon={regenerating ? <CircularProgress size={16} /> : <RefreshIcon size={16} />}
           >
             {regenerating ? 'Rotating...' : 'Rotate Key Now'}
+          </DZFButton>
+        </DialogActions>
+      </Dialog>
+
+      {/* Confirmation Dialog for Key Revocation */}
+      <Dialog
+        open={revokeDialogOpen}
+        onClose={() => !revoking && setRevokeDialogOpen(false)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle sx={{ fontWeight: 800, color: '#b91c1c' }}>
+          Revoke Attendance API Key?
+        </DialogTitle>
+        <DialogContent dividers>
+          <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.5 }}>
+            Are you sure you want to revoke this secret API key?
+          </Typography>
+          <Alert severity="error" sx={{ borderRadius: '10px', fontSize: '0.8rem' }}>
+            ⚠️ This will immediately disconnect all external platforms, barcode scanners, and third-party systems from marking cohort attendance until an administrator generates a new key.
+          </Alert>
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <DZFButton variant="secondary" onClick={() => setRevokeDialogOpen(false)} disabled={revoking}>
+            Cancel
+          </DZFButton>
+          <DZFButton
+            variant="danger"
+            onClick={handleRevokeKey}
+            disabled={revoking}
+            startIcon={revoking ? <CircularProgress size={16} color="inherit" /> : undefined}
+          >
+            {revoking ? 'Revoking...' : 'Yes, Revoke Key'}
           </DZFButton>
         </DialogActions>
       </Dialog>
