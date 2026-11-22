@@ -40,6 +40,7 @@ export interface ISystemSettingsDTO {
   externalAttendanceAttributedStaff?: string;
   externalAttendanceKeyGeneratedAt?: string | null;
   externalAttendanceKeyRevokedAt?: string | null;
+  allowMobileWebAccess: boolean;
   updatedAt: string;
 }
 

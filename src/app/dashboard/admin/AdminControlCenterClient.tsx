@@ -47,6 +47,7 @@ import {
   AcademicPromotionCard,
   AdminGovernanceStudio,
   AttendanceApiKeyGovernanceCard,
+  MobileWebAccessGovernanceCard,
 } from '@/components/admin';
 import type { KanbanStatus } from '@/components/admin/TaskKanbanBoard';
 import type { TaskUpdatePayload } from '@/components/admin/TaskEditDialog';
@@ -610,6 +611,15 @@ export default function AdminControlCenterClient({
 
             {/* External Attendance API Key Governance Card */}
             <AttendanceApiKeyGovernanceCard
+              settings={settings}
+              onSettingsUpdated={(newSettings) =>
+                setSettings((prev) => ({ ...prev, ...newSettings }))
+              }
+              onNotification={setNotification}
+            />
+
+            {/* Mobile & Tablet Web Access Governance Card */}
+            <MobileWebAccessGovernanceCard
               settings={settings}
               onSettingsUpdated={(newSettings) =>
                 setSettings((prev) => ({ ...prev, ...newSettings }))

@@ -395,6 +395,25 @@ DZF-ILAS is a ground-up rewrite delivering:
   - **Strict Pair Capacity (Max 2 Students):** Enforces a hard limit of at most 2 students assigned to any single laptop (`0/2 Available`, `1/2 Paired`, `2/2 Full`).
   - **Student Roster Column:** A dedicated *"Assigned Laptop"* column displaying laptop badge (`💻 Laptop 3`), occupancy status, partner student name, and inline assignment/reassignment dropdown selector.
 
+### Phase 21: Admin-Controlled Desktop Workstation Guard & Mobile/Tablet Access Governance (New)
+
+- **Administrative Device Governance (`/dashboard/admin`):**
+  - **Dynamic System Setting (`allowMobileWebAccess`):** Persisted in the `SystemSetting` schema, defaulting to `false` (desktop/laptop workstations only).
+  - **Admin Control Card:** Super Administrator switch in `/dashboard/admin` providing immediate activation or restriction without server restart.
+  - **Audit Logging:** Every state change records an immutable audit event (`SYSTEM_SETTINGS_UPDATE`) detailing timestamp and acting administrator identity.
+- **Enforcement Scope & Route Boundaries:**
+  - **Restricted Staff Routes:** All internal staff workspaces (`/dashboard/*`) and staff authentication (`/auth/*`).
+  - **Exempt Public Routes:** Public leadership articles (`/transcomm/*`, `/transcomm`) and marketing landing page (`/`) remain fully responsive and readable on mobile and tablet devices.
+  - **Exempt API Endpoints:** All REST API routes (`/api/*`) remain exempt from device checks so native Android companion apps, roving attendance scanners, and external integrations operate uninterrupted.
+- **Device Classification & Detection Engine:**
+  - **Target Restricted Devices:** Smartphones and tablets alike (iOS/iPadOS, Android phones and tablets, touch mobile browsers).
+  - **Permitted Devices:** Traditional desktop and laptop computers (Windows, macOS, Linux, ChromeOS laptops).
+  - **Detection Logic:** Server-side User-Agent header inspection combined with client-side viewport and touch capability guards to prevent layout breakage and bypasses.
+- **Desktop Workstation Restriction Splash Screen:**
+  - Branded, high-contrast DZF advisory view (*"Desktop Workstation Required"*).
+  - Displays institutional notice: *"DZF-ILAS is an institutional desktop workstation. Mobile and tablet browser access to staff workspaces is currently restricted by the system administrator. Please access the platform from an authorized desktop or laptop computer."*
+  - Includes quick navigation back to public TransComm articles.
+
 ## 4. Data - What are we storing?
 
 All 15 core production entities plus Phase 5 model extensions:
@@ -412,7 +431,7 @@ All 15 core production entities plus Phase 5 model extensions:
 12. `Requisition` (Staff resource requests, department, estimatedCost, approvalStatus)
 13. `Task` (Staff operational tasks: priority, dueDate, assignedBy, assignedTo, targetGroup, status: `todo` | `inProgress` | `completed` | `archived`, isPrivate: boolean, archivedAt?: Date, inProgressAt?: Date, lastTodoRemindedAt?: Date, lastInProgressRemindedAt?: Date, comments: Array<{ commenter: { name: string, username: string }, commentDate: Date, commentText: string }>, likes)
 14. `Event` (Calendar events, library workshops, target audience)
-15. `SystemSetting` & `AuditLog` (Singleton governance settings including externalAttendanceApiKey, attributedStaffName, & tamper-evident audit ledger)
+15. `SystemSetting` & `AuditLog` (Singleton governance settings including externalAttendanceApiKey, attributedStaffName, allowMobileWebAccess, & tamper-evident audit ledger)
 
 ## 5. Tech Stack & Architecture
 

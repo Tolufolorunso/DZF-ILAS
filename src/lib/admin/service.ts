@@ -88,6 +88,7 @@ export async function getSystemSettings(): Promise<ISystemSettingsDTO> {
       overdueGraceDays: 0,
       allowMultipleLoansOverride: false,
       maintenanceMode: false,
+      allowMobileWebAccess: false,
       announcementBanner: '',
     });
   }
@@ -135,6 +136,7 @@ export async function getSystemSettings(): Promise<ISystemSettingsDTO> {
     externalAttendanceKeyRevokedAt: setting.externalAttendanceKeyRevokedAt
       ? setting.externalAttendanceKeyRevokedAt.toISOString()
       : null,
+    allowMobileWebAccess: Boolean(setting.allowMobileWebAccess),
     updatedAt: setting.updatedAt.toISOString(),
   };
 }
@@ -221,6 +223,7 @@ export async function toggleCirculationLock(params: {
     externalAttendanceKeyRevokedAt: setting.externalAttendanceKeyRevokedAt
       ? setting.externalAttendanceKeyRevokedAt.toISOString()
       : null,
+    allowMobileWebAccess: Boolean(setting.allowMobileWebAccess),
     updatedAt: setting.updatedAt.toISOString(),
   };
 }
@@ -390,6 +393,72 @@ export async function revokeAttendanceApiKey(params: {
     success: true,
     message: 'External Attendance API Key revoked successfully.',
     revokedAt: now.toISOString(),
+  };
+}
+
+/**
+ * Updates the institutional Mobile & Tablet Web Access restriction policy.
+ */
+export async function updateMobileAccessPolicy(params: {
+  allowMobileWebAccess: boolean;
+  performedBy: string;
+  performedByRole: string;
+  ipAddress?: string;
+}): Promise<{
+  success: boolean;
+  allowMobileWebAccess: boolean;
+  message: string;
+}> {
+  await connectDB();
+  let setting = await SystemSetting.findById('default');
+  if (!setting) {
+    setting = new SystemSetting({ _id: 'default' });
+  }
+
+  const previousState = Boolean(setting.allowMobileWebAccess);
+  setting.allowMobileWebAccess = params.allowMobileWebAccess;
+  setting.updatedBy = params.performedBy;
+  await setting.save();
+
+  await logAuditEvent({
+    action: 'system_settings_update',
+    performedBy: params.performedBy,
+    performedByRole: params.performedByRole,
+    targetEntity: 'SystemSetting',
+    targetId: 'default',
+    ipAddress: params.ipAddress,
+    details: {
+      field: 'allowMobileWebAccess',
+      allowMobileWebAccess: params.allowMobileWebAccess,
+      previousState,
+    },
+  });
+
+  const { recordDailyAction } = await import('@/lib/audit/dailyActionService');
+  await recordDailyAction({
+    actionType: 'cohort_action',
+    actionTitle: params.allowMobileWebAccess
+      ? 'Permitted Mobile & Tablet Web Access for Staff Workspaces'
+      : 'Enforced Desktop Workstations Only (Restricted Mobile/Tablet Access)',
+    performedBy: params.performedBy,
+    performedByName: params.performedBy,
+    performedByRole: params.performedByRole,
+    targetEntity: 'SystemSetting',
+    targetId: 'default',
+    reversiblePayload: {
+      field: 'allowMobileWebAccess',
+      previousState,
+      newState: params.allowMobileWebAccess,
+    },
+    isReversible: true,
+  }).catch((err) => console.warn('[DAILY_ACTION_LOG_WARN]', err));
+
+  return {
+    success: true,
+    allowMobileWebAccess: setting.allowMobileWebAccess,
+    message: params.allowMobileWebAccess
+      ? 'Mobile and tablet web access has been permitted for staff workspaces.'
+      : 'Desktop-only workstation policy enforced. Mobile and tablet web access is now restricted.',
   };
 }
 

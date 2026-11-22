@@ -27,6 +27,7 @@ export interface ISystemSetting {
   externalAttendanceAttributedStaff?: string;
   externalAttendanceKeyGeneratedAt?: Date;
   externalAttendanceKeyRevokedAt?: Date;
+  allowMobileWebAccess?: boolean;
   updatedBy?: string;
   createdAt?: Date;
   updatedAt?: Date;
@@ -49,6 +50,7 @@ export interface ISystemSettingDocument extends Document<string> {
   externalAttendanceAttributedStaff?: string;
   externalAttendanceKeyGeneratedAt?: Date;
   externalAttendanceKeyRevokedAt?: Date;
+  allowMobileWebAccess?: boolean;
   updatedBy?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -128,6 +130,10 @@ const SystemSettingSchema = new Schema<ISystemSettingDocument>(
     },
     externalAttendanceKeyRevokedAt: {
       type: Date,
+    },
+    allowMobileWebAccess: {
+      type: Boolean,
+      default: false,
     },
     updatedBy: {
       type: String,
