@@ -36,6 +36,7 @@ import {
   UsersIcon,
 } from '@/components';
 import { CirculationExportModal } from './CirculationExportModal';
+import { TopReadingStudentsCard } from './TopReadingStudentsCard';
 
 export interface CirculationAnalyticsData {
   timeHorizon: {
@@ -47,6 +48,7 @@ export interface CirculationAnalyticsData {
   };
   summary: {
     totalCheckouts: number;
+    uniqueBooksBorrowed: number;
     totalReturns: number;
     onTimeReturns: number;
     lateReturns: number;
@@ -156,23 +158,25 @@ export function BorrowingStatisticsStudio() {
     }
   };
 
+  const timeHorizon = data?.timeHorizon;
   const formattedDateRange = React.useMemo(() => {
-    if (!data?.timeHorizon) return '';
-    const from = new Date(data.timeHorizon.fromDate);
-    const to = new Date(data.timeHorizon.toDate);
-    if (data.timeHorizon.unit === 'all') {
+    if (!timeHorizon) return '';
+    const from = new Date(timeHorizon.fromDate);
+    const to = new Date(timeHorizon.toDate);
+    if (timeHorizon.unit === 'all') {
       return `All-Time Records up to ${to.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
     }
     return `${from.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} – ${to.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
-  }, [data?.timeHorizon]);
+  }, [timeHorizon]);
 
+  const trendsList = data?.trends;
   const maxTrendVolume = React.useMemo(() => {
-    if (!data?.trends || data.trends.length === 0) return 1;
+    if (!trendsList || trendsList.length === 0) return 1;
     return Math.max(
       1,
-      ...data.trends.map((t) => Math.max(t.checkouts, t.returns))
+      ...trendsList.map((t) => Math.max(t.checkouts, t.returns))
     );
-  }, [data?.trends]);
+  }, [trendsList]);
 
   const activeGranularity = data?.timeHorizon?.granularity || (granularity !== 'auto' ? granularity : (unit === 'months' || preset === 'all' ? 'month' : 'week'));
 
@@ -384,51 +388,66 @@ export function BorrowingStatisticsStudio() {
       {/* Loaded State */}
       {data && (
         <>
-          {/* 2. 5 KPI Summary Stat Cards */}
+          {/* 2. 6 KPI Summary Stat Cards */}
           <Grid container spacing={2} sx={{ mb: 3 }}>
-            <Grid size={{ xs: 12, sm: 6, md: 2.4 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
               <DZFStatCard
                 title="Loans Issued"
                 value={data.summary.totalCheckouts}
                 subtitle="Books checked out"
                 icon={<BookIcon size={22} color={dzfColors.navy[700]} />}
                 accentColor="navy"
+                sx={{ height: '100%' }}
               />
             </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 2.4 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
+              <DZFStatCard
+                title="Unique Books Borrowed"
+                value={data.summary.uniqueBooksBorrowed ?? 0}
+                subtitle="Distinct books loaned"
+                icon={<BookIcon size={22} color={dzfColors.maroon[900]} />}
+                accentColor="maroon"
+                sx={{ height: '100%' }}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
               <DZFStatCard
                 title="Returns Processed"
                 value={data.summary.totalReturns}
                 subtitle="Shelved back"
                 icon={<CheckCircleIcon size={22} color={dzfColors.status.success.text} />}
                 accentColor="success"
+                sx={{ height: '100%' }}
               />
             </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 2.4 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
               <DZFStatCard
                 title="On-Time Rate"
                 value={`${data.summary.onTimeRate}%`}
                 subtitle={`${data.summary.onTimeReturns} returned on time`}
                 icon={<ClockIcon size={22} color={dzfColors.gold[700]} />}
                 accentColor="gold"
+                sx={{ height: '100%' }}
               />
             </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 2.4 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
               <DZFStatCard
                 title="Delinquency Rate"
                 value={`${data.summary.delinquencyRate}%`}
                 subtitle={`${data.summary.activeOverdues} active overdue`}
                 icon={<AlertTriangleIcon size={22} color={data.summary.activeOverdues > 0 ? dzfColors.maroon[900] : dzfColors.status.success.text} />}
                 accentColor={data.summary.activeOverdues > 0 ? 'maroon' : 'success'}
+                sx={{ height: '100%' }}
               />
             </Grid>
-            <Grid size={{ xs: 12, sm: 6, md: 2.4 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 2 }}>
               <DZFStatCard
                 title="Avg Loan Duration"
                 value={`${data.summary.averageLoanDays}d`}
                 subtitle="Average days borrowed"
                 icon={<CalendarIcon size={22} color={dzfColors.navy[500]} />}
                 accentColor="navy"
+                sx={{ height: '100%' }}
               />
             </Grid>
           </Grid>
@@ -915,6 +934,13 @@ export function BorrowingStatisticsStudio() {
           </Card>
         </>
       )}
+
+      {/* Standalone Modular Top 10 Students by Borrowing & Summary Points */}
+      <TopReadingStudentsCard
+        periodFromDate={data?.timeHorizon.fromDate}
+        periodToDate={data?.timeHorizon.toDate}
+        periodLabel={formattedDateRange || undefined}
+      />
 
       {/* Official Circulation Report Export Modal */}
       {data && (

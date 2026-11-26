@@ -414,6 +414,21 @@ DZF-ILAS is a ground-up rewrite delivering:
   - Displays institutional notice: *"DZF-ILAS is an institutional desktop workstation. Mobile and tablet browser access to staff workspaces is currently restricted by the system administrator. Please access the platform from an authorized desktop or laptop computer."*
   - Includes quick navigation back to public TransComm articles.
 
+### Phase 22: Unique Books Borrowed Metric & Student Reading Points Top 10 Analytics (New)
+
+- **Distinct Books Borrowed Analytics (`/dashboard/circulations` -> Borrowing Statistics):**
+  - Preserves **Loans Issued** (`totalCheckouts`) as the count of checkout transactions (how many times books were borrowed).
+  - Adds **Unique Books Borrowed** (`uniqueBooksBorrowed`), deduplicated by `bookId || bookBarcode || bookTitle` across unified `Library` and `Cataloging.patronsCheckedOutHistory` checkouts within the selected time window.
+  - Surfaces **Unique Books Borrowed** alongside **Loans Issued** in both the KPI summary cards and the `CirculationExportModal` (PDF/PNG executive report).
+- **Top 10 Students by Borrowing & Summary Points (Modular Borrowing Statistics Section):**
+  - Built as an independent, self-contained component hosted under `/dashboard/circulations` (Borrowing Statistics tab) with clean API/UI decoupling so it can be relocated to another page in the future without touching Leaderboard code.
+  - **Strict Isolation:** Unrelated to and completely separate from `/dashboard/leaderboard` (`MonthlyActivity.activityScore` and attendance points are excluded).
+  - **Student-Only Ranking:** Filters strictly to `Patron.patronType === 'student'`.
+  - **Point Formula:** Ranks the top 10 students by `totalReadingPoints = borrowingPoints + summaryPoints`, where:
+    - `borrowingPoints` sums `pointsAwarded` from returned loans (`Library` / `Cataloging` history) whose `returnDate` falls within the target range.
+    - `summaryPoints` sums `pointsAwarded || points` from `BookSummary` records with `status: 'approved'` whose `reviewDate || reviewedAt || submissionDate` falls within the target range.
+  - **Time Horizon Controls:** Supports both a dedicated **Calendar Year (Jan 1 - Dec 31)** selector (defaulting to current year, allowing historical years) and **Selected Period** mode synced with the Borrowing Statistics horizon.
+
 ## 4. Data - What are we storing?
 
 All 15 core production entities plus Phase 5 model extensions:

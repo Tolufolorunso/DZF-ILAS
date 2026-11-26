@@ -274,17 +274,18 @@ export const CirculationReportVectorDocument = forwardRef<
         </text>
       </g>
 
-      {/* 5. 5 Executive KPI Summary Cards */}
+      {/* 5. 6 Executive KPI Summary Cards */}
       <g transform="translate(40, 194)">
         {[
-          { label: 'LOANS ISSUED', val: `${data?.summary?.totalCheckouts ?? 0}`, sub: 'Active & Historical', color: '#17324d', border: '#cbd5e1' },
+          { label: 'LOANS ISSUED', val: `${data?.summary?.totalCheckouts ?? 0}`, sub: 'Total Checkouts', color: '#17324d', border: '#cbd5e1' },
+          { label: 'UNIQUE BOOKS', val: `${data?.summary?.uniqueBooksBorrowed ?? 0}`, sub: 'Distinct Books', color: '#6f1111', border: '#f6d5d5' },
           { label: 'RETURNS LOGGED', val: `${data?.summary?.totalReturns ?? 0}`, sub: 'Processed Cleanly', color: '#2e7d32', border: '#bbf7d0' },
-          { label: 'TIMELY RETURN RATE', val: `${data?.summary?.onTimeRate ?? 100}%`, sub: 'On / Before Due Date', color: '#15803d', border: '#bbf7d0' },
-          { label: 'DELINQUENCY RATE', val: `${data?.summary?.delinquencyRate ?? 0}%`, sub: `${data?.summary?.activeOverdues ?? 0} Active Overdues`, color: '#b91c1c', border: '#fecaca' },
-          { label: 'AVG LOAN DURATION', val: `${data?.summary?.averageLoanDays ?? 0} d`, sub: 'Per Monograph Loan', color: '#7a1515', border: '#fde68a' },
+          { label: 'TIMELY RATE', val: `${data?.summary?.onTimeRate ?? 100}%`, sub: 'On / Before Due', color: '#15803d', border: '#bbf7d0' },
+          { label: 'DELINQUENCY', val: `${data?.summary?.delinquencyRate ?? 0}%`, sub: `${data?.summary?.activeOverdues ?? 0} Active Overdue`, color: '#b91c1c', border: '#fecaca' },
+          { label: 'AVG DURATION', val: `${data?.summary?.averageLoanDays ?? 0} d`, sub: 'Per Loan Cycle', color: '#7a1515', border: '#fde68a' },
         ].map((card, idx) => {
-          const cardWidth = 138;
-          const cardX = idx * (cardWidth + 7.5);
+          const cardWidth = 114;
+          const cardX = idx * (cardWidth + 7.2);
           return (
             <g key={card.label} transform={`translate(${cardX}, 0)`}>
               <rect
@@ -298,13 +299,13 @@ export const CirculationReportVectorDocument = forwardRef<
                 strokeWidth="1"
               />
               <rect x="0" y="0" width={cardWidth} height="3" fill={card.color} />
-              <text x="10" y="14" fontSize="7" fontWeight="700" letterSpacing="0.5" fill="#64748b">
+              <text x="8" y="14" fontSize="6.3" fontWeight="700" letterSpacing="0.4" fill="#64748b">
                 {card.label}
               </text>
-              <text x="10" y="34" fontSize="16" fontWeight="800" fill={card.color}>
+              <text x="8" y="34" fontSize="15" fontWeight="800" fill={card.color}>
                 {card.val}
               </text>
-              <text x="10" y="46" fontSize="6.8" fontWeight="500" fill="#94a3b8">
+              <text x="8" y="46" fontSize="6.4" fontWeight="500" fill="#94a3b8">
                 {card.sub}
               </text>
             </g>

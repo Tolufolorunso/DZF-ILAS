@@ -466,7 +466,7 @@ export async function GET(req: NextRequest) {
     const bookAggMap = new Map<string, BookStatsAgg>();
 
     for (const loan of checkoutsInPeriod) {
-      const bookKey = loan.bookId || loan.bookBarcode || loan.bookTitle;
+      const bookKey = loan.bookId || loan.bookBarcode?.trim() || loan.bookTitle.trim().toLowerCase();
       if (!bookAggMap.has(bookKey)) {
         bookAggMap.set(bookKey, {
           bookId: loan.bookId || '',
@@ -482,6 +482,8 @@ export async function GET(req: NextRequest) {
         bookAggMap.get(bookKey)!.checkoutCount++;
       }
     }
+
+    const uniqueBooksBorrowed = bookAggMap.size;
 
     const topBooks = Array.from(bookAggMap.values())
       .sort((a, b) => b.checkoutCount - a.checkoutCount)
@@ -564,6 +566,7 @@ export async function GET(req: NextRequest) {
           },
           summary: {
             totalCheckouts,
+            uniqueBooksBorrowed,
             totalReturns,
             onTimeReturns,
             lateReturns,

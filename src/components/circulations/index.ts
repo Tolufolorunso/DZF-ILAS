@@ -5,3 +5,4 @@ export { HoldsQueueTable } from './HoldsQueueTable';
 export { ReturnConfirmModal } from './ReturnConfirmModal';
 export { RenewalModal } from './RenewalModal';
 export { BorrowingStatisticsStudio } from './BorrowingStatisticsStudio';
+export { TopReadingStudentsCard } from './TopReadingStudentsCard';
