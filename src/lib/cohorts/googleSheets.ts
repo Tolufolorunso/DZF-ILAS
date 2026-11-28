@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import * as jose from 'jose';
 import { getCohortStudentsForSync, getCohortGroupByType } from './service';
 
@@ -30,11 +31,70 @@ export interface GoogleSheetsConnectionStatus {
 }
 
 /**
- * Format private key string to handle escaped newlines
+ * Format private key string cleanly across .env, Vercel, JSON, base64, and PKCS#1/PKCS#8 formats
  */
-function getFormattedPrivateKey(): string {
-  const rawKey = process.env.GOOGLE_PRIVATE_KEY || '';
-  return rawKey.replace(/\\n/g, '\n').trim();
+export function getFormattedPrivateKey(): string {
+  let key = (process.env.GOOGLE_PRIVATE_KEY || '').trim();
+  if (!key) return '';
+
+  // Support pasting an entire service-account JSON blob into GOOGLE_PRIVATE_KEY
+  if (key.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(key) as { private_key?: unknown };
+      if (typeof parsed.private_key === 'string') {
+        key = parsed.private_key.trim();
+      }
+    } catch {
+      // Fall through to PEM normalization
+    }
+  }
+
+  // Strip surrounding single/double quotes (common when copied into Vercel env UI)
+  while (
+    (key.startsWith('"') && key.endsWith('"')) ||
+    (key.startsWith("'") && key.endsWith("'"))
+  ) {
+    key = key.slice(1, -1).trim();
+  }
+
+  // Decode base64-encoded PEM if someone encoded the key file for single-line env storage
+  if (!key.includes('-----BEGIN') && /^[A-Za-z0-9+/=\s]+$/.test(key)) {
+    try {
+      const decoded = Buffer.from(key.replace(/\s+/g, ''), 'base64').toString('utf8').trim();
+      if (decoded.includes('-----BEGIN')) {
+        key = decoded;
+      }
+    } catch {
+      // Ignore invalid base64
+    }
+  }
+
+  // Unescape double-escaped or single-escaped newlines and normalize CRLF
+  key = key
+    .replace(/\\\\n/g, '\n')
+    .replace(/\\n/g, '\n')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .trim();
+
+  // Rewrap space-collapsed single-line PEM headers/body cleanly into 64-char lines
+  const pemMatch = key.match(
+    /-----BEGIN ([A-Z0-9 ]+)-----([\s\S]*?)-----END \1-----/
+  );
+  if (pemMatch) {
+    const label = pemMatch[1].trim();
+    const base64Body = pemMatch[2].replace(/\s+/g, '');
+    const wrappedBody = base64Body.match(/.{1,64}/g)?.join('\n') || base64Body;
+    key = `-----BEGIN ${label}-----\n${wrappedBody}\n-----END ${label}-----`;
+  }
+
+  // Normalize any valid PEM (including PKCS#1 RSA PRIVATE KEY) into clean PKCS#8 PEM for jose
+  try {
+    const keyObj = crypto.createPrivateKey({ key, format: 'pem' });
+    return keyObj.export({ format: 'pem', type: 'pkcs8' }).toString().trim();
+  } catch {
+    return key;
+  }
 }
 
 /**

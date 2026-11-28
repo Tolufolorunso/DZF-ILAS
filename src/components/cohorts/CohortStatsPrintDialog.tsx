@@ -58,11 +58,6 @@ export function CohortStatsPrintDialog({
     return cohorts.filter((c) => c.stats.totalStudents > 0);
   }, [cohorts, hideEmptyCohorts]);
 
-  const graduationRate =
-    overallStats.totalEnrollments > 0
-      ? Math.round((overallStats.certifiedStudents / overallStats.totalEnrollments) * 100)
-      : 0;
-
   const generatedAtLabel = React.useMemo(() => {
     if (!open) return '';
     return new Intl.DateTimeFormat('en-US', {
@@ -117,9 +112,6 @@ export function CohortStatsPrintDialog({
             </td>
             <td style="text-align:right;font-weight:700;color:#17324d;">${c.stats.totalStudents}</td>
             <td style="text-align:right;color:#166534;font-weight:600;">${c.stats.activeStudents}</td>
-            <td style="text-align:right;color:#8b5e0b;font-weight:600;">${c.stats.certifiedStudents}</td>
-            <td style="text-align:right;color:#64748b;">${c.stats.removedStudents}</td>
-            <td style="text-align:right;font-weight:600;">${c.stats.attendanceRate}% <span style="font-size:10px;color:#64748b;font-weight:400;">(${c.stats.totalAttendanceRecords})</span></td>
           </tr>`
         )
         .join('');
@@ -129,7 +121,7 @@ export function CohortStatsPrintDialog({
         <html>
           <head>
             <meta charset="utf-8" />
-            <title>All Cohorts Student &amp; Attendance Statistics - DZF-ILAS</title>
+            <title>All Cohorts Student Statistics - DZF-ILAS</title>
             <style>
               @page {
                 size: A4 portrait;
@@ -187,7 +179,7 @@ export function CohortStatsPrintDialog({
               }
               .kpis {
                 display: grid;
-                grid-template-columns: repeat(4, 1fr);
+                grid-template-columns: repeat(3, 1fr);
                 gap: 10px;
                 margin-bottom: 18px;
               }
@@ -200,7 +192,6 @@ export function CohortStatsPrintDialog({
               }
               .kpi.maroon { border-top-color: #6f1111; }
               .kpi.green { border-top-color: #16a34a; }
-              .kpi.gold { border-top-color: #cca349; }
               .kpi-label {
                 font-size: 9.5px;
                 font-weight: 700;
@@ -257,7 +248,7 @@ export function CohortStatsPrintDialog({
             <div class="header">
               <div class="org">DZUELS EDUCATIONAL FOUNDATION</div>
               <div class="sub">INTEGRATED LIBRARY &amp; ADMINISTRATIVE SYSTEM (DZF-ILAS)</div>
-              <div class="title">ACADEMY COHORTS - STUDENT TOTALS &amp; PERFORMANCE SUMMARY</div>
+              <div class="title">ACADEMY COHORTS - STUDENT ENROLLMENT TOTALS REPORT</div>
             </div>
 
             <div class="meta">
@@ -268,24 +259,19 @@ export function CohortStatsPrintDialog({
 
             <div class="kpis">
               <div class="kpi maroon">
-                <div class="kpi-label">Total Students (All)</div>
+                <div class="kpi-label">Total Students (All Cohorts)</div>
                 <div class="kpi-val">${overallStats.totalEnrollments}</div>
-                <div class="kpi-sub">${overallStats.uniqueStudents} unique students</div>
+                <div class="kpi-sub">${overallStats.uniqueStudents} unique students across rosters</div>
               </div>
               <div class="kpi green">
                 <div class="kpi-label">Active Learners</div>
                 <div class="kpi-val">${overallStats.activeStudents}</div>
-                <div class="kpi-sub">${overallStats.removedStudents} removed / inactive</div>
-              </div>
-              <div class="kpi gold">
-                <div class="kpi-label">Certified Graduates</div>
-                <div class="kpi-val">${overallStats.certifiedStudents}</div>
-                <div class="kpi-sub">${graduationRate}% graduation rate</div>
+                <div class="kpi-sub">Active across all cohort batches</div>
               </div>
               <div class="kpi">
-                <div class="kpi-label">Attendance Rate</div>
-                <div class="kpi-val">${overallStats.attendanceRate}%</div>
-                <div class="kpi-sub">${overallStats.totalAttendanceRecords} session check-ins</div>
+                <div class="kpi-label">Total Cohort Batches</div>
+                <div class="kpi-val">${overallStats.totalCohorts}</div>
+                <div class="kpi-sub">${overallStats.cohortsWithStudents} batches with students</div>
               </div>
             </div>
 
@@ -296,9 +282,6 @@ export function CohortStatsPrintDialog({
                   <th style="text-align:center;">Status</th>
                   <th style="text-align:right;">Total Students</th>
                   <th style="text-align:right;">Active</th>
-                  <th style="text-align:right;">Certified</th>
-                  <th style="text-align:right;">Removed</th>
-                  <th style="text-align:right;">Attendance Rate</th>
                 </tr>
               </thead>
               <tbody>
@@ -309,9 +292,6 @@ export function CohortStatsPrintDialog({
                   <td colspan="2">TOTAL ACROSS ALL COHORTS (${overallStats.uniqueStudents} unique students)</td>
                   <td style="text-align:right;">${overallStats.totalEnrollments}</td>
                   <td style="text-align:right;">${overallStats.activeStudents}</td>
-                  <td style="text-align:right;">${overallStats.certifiedStudents}</td>
-                  <td style="text-align:right;">${overallStats.removedStudents}</td>
-                  <td style="text-align:right;">${overallStats.attendanceRate}% (${overallStats.totalAttendanceRecords})</td>
                 </tr>
               </tfoot>
             </table>
@@ -388,7 +368,7 @@ export function CohortStatsPrintDialog({
           }}
         >
           <Typography variant="body2" sx={{ color: dzfColors.surfaces.textMuted }}>
-            Complete student counts, active learners, certifications, and attendance breakdown across all {overallStats.totalCohorts} cohorts.
+            Complete student counts and active learner breakdown across all {overallStats.totalCohorts} cohorts.
           </Typography>
           <FormControlLabel
             control={
@@ -437,11 +417,11 @@ export function CohortStatsPrintDialog({
             </Typography>
           </Box>
 
-          {/* 4 Headline Stat Boxes */}
+          {/* 3 Headline Stat Boxes */}
           <Box
             sx={{
               display: 'grid',
-              gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(4, 1fr)' },
+              gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' },
               gap: 1.5,
               mb: 3,
             }}
@@ -456,13 +436,13 @@ export function CohortStatsPrintDialog({
               }}
             >
               <Typography variant="caption" sx={{ fontWeight: 700, color: dzfColors.surfaces.textSecondary, display: 'block' }}>
-                TOTAL STUDENTS (ALL)
+                TOTAL STUDENTS (ALL COHORTS)
               </Typography>
               <Typography variant="h5" sx={{ fontWeight: 800, color: dzfColors.maroon[900], my: 0.3 }}>
                 {overallStats.totalEnrollments}
               </Typography>
               <Typography variant="caption" sx={{ color: dzfColors.surfaces.textMuted }}>
-                {overallStats.uniqueStudents} unique students
+                {overallStats.uniqueStudents} unique students across rosters
               </Typography>
             </Box>
 
@@ -481,26 +461,7 @@ export function CohortStatsPrintDialog({
                 {overallStats.activeStudents}
               </Typography>
               <Typography variant="caption" sx={{ color: dzfColors.surfaces.textMuted }}>
-                {overallStats.removedStudents} removed / inactive
-              </Typography>
-            </Box>
-
-            <Box
-              sx={{
-                p: 1.5,
-                borderRadius: 1.5,
-                border: `1px solid ${dzfColors.surfaces.border}`,
-                borderTop: `3px solid ${dzfColors.gold[500]}`,
-              }}
-            >
-              <Typography variant="caption" sx={{ fontWeight: 700, color: dzfColors.surfaces.textSecondary, display: 'block' }}>
-                CERTIFIED GRADUATES
-              </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: dzfColors.gold[700], my: 0.3 }}>
-                {overallStats.certifiedStudents}
-              </Typography>
-              <Typography variant="caption" sx={{ color: dzfColors.surfaces.textMuted }}>
-                {graduationRate}% graduation rate
+                Active across all cohort batches
               </Typography>
             </Box>
 
@@ -513,13 +474,13 @@ export function CohortStatsPrintDialog({
               }}
             >
               <Typography variant="caption" sx={{ fontWeight: 700, color: dzfColors.surfaces.textSecondary, display: 'block' }}>
-                OVERALL ATTENDANCE
+                COHORT BATCHES
               </Typography>
               <Typography variant="h5" sx={{ fontWeight: 800, color: dzfColors.navy[700], my: 0.3 }}>
-                {overallStats.attendanceRate}%
+                {overallStats.totalCohorts}
               </Typography>
               <Typography variant="caption" sx={{ color: dzfColors.surfaces.textMuted }}>
-                {overallStats.totalAttendanceRecords} session check-ins
+                {overallStats.cohortsWithStudents} batches with students
               </Typography>
             </Box>
           </Box>
@@ -538,9 +499,6 @@ export function CohortStatsPrintDialog({
                   <TableCell align="center">Status</TableCell>
                   <TableCell align="right">Total Students</TableCell>
                   <TableCell align="right">Active</TableCell>
-                  <TableCell align="right">Certified</TableCell>
-                  <TableCell align="right">Removed</TableCell>
-                  <TableCell align="right">Attendance Rate</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -573,20 +531,6 @@ export function CohortStatsPrintDialog({
                     <TableCell align="right" sx={{ fontWeight: 600, color: '#166534' }}>
                       {c.stats.activeStudents}
                     </TableCell>
-                    <TableCell align="right" sx={{ fontWeight: 600, color: dzfColors.gold[700] }}>
-                      {c.stats.certifiedStudents}
-                    </TableCell>
-                    <TableCell align="right" sx={{ color: dzfColors.surfaces.textMuted }}>
-                      {c.stats.removedStudents}
-                    </TableCell>
-                    <TableCell align="right">
-                      <Typography variant="body2" component="span" sx={{ fontWeight: 700, color: dzfColors.navy[700] }}>
-                        {c.stats.attendanceRate}%
-                      </Typography>{' '}
-                      <Typography variant="caption" component="span" sx={{ color: dzfColors.surfaces.textMuted }}>
-                        ({c.stats.totalAttendanceRecords})
-                      </Typography>
-                    </TableCell>
                   </TableRow>
                 ))}
 
@@ -607,11 +551,6 @@ export function CohortStatsPrintDialog({
                   </TableCell>
                   <TableCell align="right">{overallStats.totalEnrollments}</TableCell>
                   <TableCell align="right">{overallStats.activeStudents}</TableCell>
-                  <TableCell align="right">{overallStats.certifiedStudents}</TableCell>
-                  <TableCell align="right">{overallStats.removedStudents}</TableCell>
-                  <TableCell align="right">
-                    {overallStats.attendanceRate}% ({overallStats.totalAttendanceRecords})
-                  </TableCell>
                 </TableRow>
               </TableBody>
             </Table>
