@@ -21,6 +21,16 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    if (auth.role !== 'admin') {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Forbidden: Only administrators (admin) can access annual performance statistics.',
+        },
+        { status: 403 }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const modeParam = searchParams.get('mode') || 'year';
     if (modeParam !== 'year' && modeParam !== 'uptodate') {

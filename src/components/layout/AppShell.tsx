@@ -556,7 +556,6 @@ export function AppShell({
         { id: 'dashboard', label: 'Dashboard', icon: <LayersIcon size={20} /> },
         { id: 'tasks', label: 'Tasks Board', icon: <CheckCircleIcon size={20} /> },
         { id: 'analytics', label: 'Monthly Activity Leaderboard', icon: <TrophyIcon size={20} /> },
-        { id: 'annual-stats', label: 'Annual & Performance Stats', icon: <ActivityIcon size={20} />, badge: 'Reports', badgeVariant: 'primary' },
         { id: 'calendar', label: 'Operational Calendar', icon: <CalendarIcon size={20} /> },
       ]
     : [
@@ -566,7 +565,6 @@ export function AppShell({
         { id: 'patrons', label: 'Patron Directory', icon: <UsersIcon size={20} />, badge: formatNavCount(navStats.patrons) },
         { id: 'attendance', label: 'Attendant', icon: <BarcodeIcon size={20} /> },
         { id: 'analytics', label: 'Leaderboard & Stats', icon: <TrophyIcon size={20} /> },
-        { id: 'annual-stats', label: 'Annual & Performance Stats', icon: <ActivityIcon size={20} />, badge: 'Reports', badgeVariant: 'primary' },
         { id: 'calendar', label: 'Operational Calendar', icon: <CalendarIcon size={20} /> },
         { id: 'inventory', label: 'Asset Inventory', icon: <LayersIcon size={20} /> },
       ];
@@ -603,6 +601,9 @@ export function AppShell({
   if (isSuperOrAdmin && !isLeadershipScoped) {
     systemItems.push({ id: 'admin', label: 'Staff Admin & Security', icon: <SettingsIcon size={20} /> });
     systemItems.push({ id: 'daily-actions', label: 'Daily Actions Audit', icon: <ActivityIcon size={20} />, badge: 'Live', badgeVariant: 'warning' });
+    if (userRole === 'admin') {
+      systemItems.push({ id: 'annual-stats', label: 'Annual & Performance Stats', icon: <ActivityIcon size={20} />, badge: 'Admin', badgeVariant: 'primary' });
+    }
   }
 
   const navSections: NavSection[] = [
