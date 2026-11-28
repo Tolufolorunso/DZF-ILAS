@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth/session';
-import { getAllCohortGroups, createCohortGroup } from '@/lib/cohorts/service';
+import { getCohortsOverviewData, createCohortGroup } from '@/lib/cohorts/service';
 import { recordDailyAction } from '@/lib/audit/dailyActionService';
 
 /**
  * GET /api/cohorts
- * Returns all cohort groups enriched with statistics
+ * Returns all cohort groups enriched with statistics plus cross-cohort aggregate totals
  */
 export async function GET(req: NextRequest) {
   try {
@@ -14,8 +14,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
     }
 
-    const cohorts = await getAllCohortGroups();
-    return NextResponse.json({ success: true, cohorts });
+    const { cohorts, overallStats } = await getCohortsOverviewData();
+    return NextResponse.json({ success: true, cohorts, overallStats });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ success: false, error: message }, { status: 500 });

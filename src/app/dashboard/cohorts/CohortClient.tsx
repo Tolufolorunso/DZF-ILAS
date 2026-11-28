@@ -27,7 +27,12 @@ import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
 import FormControl from '@mui/material/FormControl';
 import { ITokenPayload } from '@/lib/auth/jwt';
-import { CohortGroupWithStats, EnrichedStudent, LaptopAllocationSummary } from '@/lib/cohorts/service';
+import {
+  CohortGroupWithStats,
+  OverallCohortStats,
+  EnrichedStudent,
+  LaptopAllocationSummary,
+} from '@/lib/cohorts/service';
 import { GoogleSheetsConnectionStatus, GoogleSheetsSyncResult } from '@/lib/cohorts/googleSheets';
 import { AppShell } from '@/components/layout/AppShell';
 import { DZFStatCard } from '@/components/ui/DZFStatCard';
@@ -58,6 +63,7 @@ export interface PatronSearchResult {
 interface CohortClientProps {
   user: ITokenPayload;
   initialCohorts: CohortGroupWithStats[];
+  initialOverallStats: OverallCohortStats;
   initialConnectionStatus: GoogleSheetsConnectionStatus;
   initialSelectedCohortType: string;
   initialStudents: {
@@ -73,12 +79,14 @@ interface CohortClientProps {
 export default function CohortClient({
   user,
   initialCohorts,
+  initialOverallStats,
   initialConnectionStatus,
   initialSelectedCohortType,
   initialStudents,
 }: CohortClientProps) {
   // State
   const [cohorts, setCohorts] = React.useState<CohortGroupWithStats[]>(initialCohorts);
+  const [overallStats, setOverallStats] = React.useState<OverallCohortStats>(initialOverallStats);
   const [selectedCohortType, setSelectedCohortType] = React.useState<string>(initialSelectedCohortType);
   const [students, setStudents] = React.useState<EnrichedStudent[]>(initialStudents.students);
   const [laptopAllocations, setLaptopAllocations] = React.useState<LaptopAllocationSummary[]>(
@@ -161,13 +169,16 @@ export default function CohortClient({
     []
   );
 
-  // Refresh cohort list
+  // Refresh cohort list and aggregate stats
   const refreshCohorts = React.useCallback(async () => {
     try {
       const res = await fetch('/api/cohorts');
       const data = await res.json();
       if (data.success) {
         setCohorts(data.cohorts);
+        if (data.overallStats) {
+          setOverallStats(data.overallStats);
+        }
       }
     } catch (err) {
       console.error('Failed to refresh cohorts:', err);
@@ -643,6 +654,86 @@ export default function CohortClient({
           )}
         </Box>
 
+        {/* All Cohorts Combined Summary Overview */}
+        <Box sx={{ mb: 3.5 }}>
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 1,
+              mb: 1.5,
+            }}
+          >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Typography variant="subtitle2" sx={{ color: '#17324d', fontWeight: 800, letterSpacing: '0.04em' }}>
+                ALL COHORTS COMBINED STATISTICS
+              </Typography>
+              <Chip
+                size="small"
+                label={`${overallStats.cohortsWithStudents} Active Rosters / ${overallStats.totalCohorts} Batches`}
+                sx={{
+                  height: 22,
+                  fontSize: '0.7rem',
+                  fontWeight: 700,
+                  backgroundColor: 'rgba(111, 17, 17, 0.08)',
+                  color: '#6f1111',
+                  border: '1px solid rgba(111, 17, 17, 0.2)',
+                }}
+              />
+            </Box>
+            <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
+              Cumulative student totals &amp; graduation metrics across every academy batch
+            </Typography>
+          </Box>
+
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: 'repeat(4, 1fr)' },
+              gap: 2,
+            }}
+          >
+            <DZFStatCard
+              title="TOTAL STUDENTS (ALL COHORTS)"
+              value={overallStats.totalEnrollments}
+              subtitle={
+                overallStats.uniqueStudents !== overallStats.totalEnrollments
+                  ? `${overallStats.uniqueStudents} unique students across ${overallStats.totalCohorts} cohorts`
+                  : `Across ${overallStats.totalCohorts} cohort batches (${overallStats.activeCohorts} active)`
+              }
+              icon={<UsersIcon size={24} color="#6f1111" />}
+              accentColor="maroon"
+            />
+            <DZFStatCard
+              title="ACTIVE LEARNERS (ALL)"
+              value={overallStats.activeStudents}
+              subtitle={`${overallStats.removedStudents} removed / inactive across batches`}
+              icon={<LayersIcon size={24} color="#16a34a" />}
+              accentColor="success"
+            />
+            <DZFStatCard
+              title="CERTIFIED GRADUATES (ALL)"
+              value={overallStats.certifiedStudents}
+              subtitle={
+                overallStats.totalEnrollments > 0
+                  ? `${Math.round((overallStats.certifiedStudents / overallStats.totalEnrollments) * 100)}% of all enrolled learners`
+                  : 'No certified graduates yet'
+              }
+              icon={<CheckIcon size={24} color="#8b5e0b" />}
+              accentColor="gold"
+            />
+            <DZFStatCard
+              title="OVERALL ATTENDANCE (ALL)"
+              value={`${overallStats.attendanceRate}%`}
+              subtitle={`${overallStats.totalAttendanceRecords} session check-ins across all cohorts`}
+              icon={<RefreshIcon size={24} color="#17324d" />}
+              accentColor="navy"
+            />
+          </Box>
+        </Box>
+
         {/* Cohort Batch Switcher Cards */}
         <Box sx={{ mb: 3 }}>
           <Box
@@ -757,6 +848,9 @@ export default function CohortClient({
         {/* Selected Cohort Metrics Overview */}
         {selectedCohort && (
           <Box sx={{ mb: 4 }}>
+            <Typography variant="subtitle2" sx={{ color: '#17324d', fontWeight: 700, letterSpacing: '0.04em', mb: 1.5 }}>
+              SELECTED COHORT METRICS: {(selectedCohort.displayName || selectedCohort.cohortType).toUpperCase()}
+            </Typography>
             <Box
               sx={{
                 display: 'grid',

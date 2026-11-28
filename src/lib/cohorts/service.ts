@@ -12,6 +12,19 @@ export interface CohortStats {
   totalAttendanceRecords: number;
 }
 
+export interface OverallCohortStats {
+  totalEnrollments: number;
+  uniqueStudents: number;
+  activeStudents: number;
+  certifiedStudents: number;
+  removedStudents: number;
+  attendanceRate: number; // 0 to 100
+  totalAttendanceRecords: number;
+  totalCohorts: number;
+  activeCohorts: number;
+  cohortsWithStudents: number;
+}
+
 export interface CohortGroupWithStats {
   _id: string;
   cohortType: string;
@@ -117,36 +130,132 @@ function calculateCohortStats(students: ICohortDocument[]): CohortStats {
   };
 }
 
+function formatCohortDisplayName(cohortType: string): string {
+  if (cohortType === 'outOfClass') return 'Out-of-Class';
+  return cohortType
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[-_]+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+    .trim();
+}
+
+/**
+ * Fetches all cohort groups (registered + unregistered batches present in Cohort)
+ * along with aggregate cross-cohort statistics using a single parallel query pair.
+ */
+export async function getCohortsOverviewData(): Promise<{
+  cohorts: CohortGroupWithStats[];
+  overallStats: OverallCohortStats;
+}> {
+  await connectDB();
+
+  const [groups, allStudents] = await Promise.all([
+    CohortGroup.find({}).sort({ order: 1, createdAt: 1 }).lean(),
+    Cohort.find({}).lean(),
+  ]);
+
+  const studentsByType = new Map<string, ICohortDocument[]>();
+  const rawTypeCasing = new Map<string, string>();
+  const uniqueBarcodes = new Set<string>();
+
+  for (const rawDoc of allStudents) {
+    const doc = rawDoc as unknown as ICohortDocument;
+    const rawType = (doc.cohortType || '').trim();
+    const key = rawType.toLowerCase();
+    if (!key) continue;
+
+    if (!rawTypeCasing.has(key)) {
+      rawTypeCasing.set(key, rawType);
+    }
+
+    const list = studentsByType.get(key) || [];
+    list.push(doc);
+    studentsByType.set(key, list);
+
+    if (doc.barcode) {
+      uniqueBarcodes.add(doc.barcode.trim());
+    }
+  }
+
+  const seenKeys = new Set<string>();
+  const enrichedGroups: CohortGroupWithStats[] = groups.map((group) => {
+    const key = (group.cohortType || '').trim().toLowerCase();
+    seenKeys.add(key);
+    const students = studentsByType.get(key) || [];
+    const stats = calculateCohortStats(students);
+
+    return {
+      _id: String(group._id),
+      cohortType: group.cohortType,
+      displayName: group.displayName || group.cohortType,
+      description: group.description || '',
+      active: group.active !== false,
+      order: group.order || 100,
+      createdBy: group.createdBy || '',
+      updatedBy: group.updatedBy || '',
+      createdAt: group.createdAt ? new Date(group.createdAt).toISOString() : new Date().toISOString(),
+      updatedAt: group.updatedAt ? new Date(group.updatedAt).toISOString() : new Date().toISOString(),
+      stats,
+    };
+  });
+
+  // Include batches that have enrolled students in Cohort collection even if missing from CohortGroup
+  for (const [key, students] of studentsByType.entries()) {
+    if (seenKeys.has(key) || students.length === 0) continue;
+    const rawType = rawTypeCasing.get(key) || key;
+    const stats = calculateCohortStats(students);
+    enrichedGroups.push({
+      _id: rawType,
+      cohortType: rawType,
+      displayName: formatCohortDisplayName(rawType),
+      description: 'Detected cohort batch roster',
+      active: false,
+      order: 200,
+      createdBy: '',
+      updatedBy: '',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      stats,
+    });
+  }
+
+  const baseOverall = calculateCohortStats(allStudents as unknown as ICohortDocument[]);
+  const activeCohorts = enrichedGroups.filter((g) => g.active).length;
+  const cohortsWithStudents = enrichedGroups.filter((g) => g.stats.totalStudents > 0).length;
+
+  // Compute average attendance across cohorts that have recorded attendance/students
+  const cohortsWithAttendance = enrichedGroups.filter((g) => g.stats.totalStudents > 0);
+  const avgAttendanceRate =
+    cohortsWithAttendance.length > 0
+      ? Math.round(
+          cohortsWithAttendance.reduce((sum, g) => sum + g.stats.attendanceRate * g.stats.totalStudents, 0) /
+            Math.max(1, cohortsWithAttendance.reduce((sum, g) => sum + g.stats.totalStudents, 0))
+        )
+      : baseOverall.attendanceRate;
+
+  return {
+    cohorts: enrichedGroups,
+    overallStats: {
+      totalEnrollments: allStudents.length,
+      uniqueStudents: uniqueBarcodes.size > 0 ? uniqueBarcodes.size : allStudents.length,
+      activeStudents: baseOverall.activeStudents,
+      certifiedStudents: baseOverall.certifiedStudents,
+      removedStudents: baseOverall.removedStudents,
+      attendanceRate: Math.min(100, Math.max(0, avgAttendanceRate)),
+      totalAttendanceRecords: baseOverall.totalAttendanceRecords,
+      totalCohorts: enrichedGroups.length,
+      activeCohorts,
+      cohortsWithStudents,
+    },
+  };
+}
+
 /**
  * Get all cohort groups enriched with live statistics
  */
 export async function getAllCohortGroups(): Promise<CohortGroupWithStats[]> {
-  await connectDB();
-
-  const groups = await CohortGroup.find({}).sort({ order: 1, createdAt: 1 }).lean();
-
-  const enrichedGroups: CohortGroupWithStats[] = await Promise.all(
-    groups.map(async (group) => {
-      const students = await Cohort.find({ cohortType: group.cohortType }).lean();
-      const stats = calculateCohortStats(students as unknown as ICohortDocument[]);
-
-      return {
-        _id: String(group._id),
-        cohortType: group.cohortType,
-        displayName: group.displayName || group.cohortType,
-        description: group.description || '',
-        active: group.active !== false,
-        order: group.order || 100,
-        createdBy: group.createdBy || '',
-        updatedBy: group.updatedBy || '',
-        createdAt: group.createdAt ? new Date(group.createdAt).toISOString() : new Date().toISOString(),
-        updatedAt: group.updatedAt ? new Date(group.updatedAt).toISOString() : new Date().toISOString(),
-        stats,
-      };
-    })
-  );
-
-  return enrichedGroups;
+  const { cohorts } = await getCohortsOverviewData();
+  return cohorts;
 }
 
 /**
@@ -155,22 +264,24 @@ export async function getAllCohortGroups(): Promise<CohortGroupWithStats[]> {
 export async function getCohortGroupByType(cohortType: string): Promise<CohortGroupWithStats | null> {
   await connectDB();
 
-  const normalizedType = cohortType.trim().toLowerCase();
+  const trimmedType = cohortType.trim();
+  const normalizedType = trimmedType.toLowerCase();
+  const cohortTypeMatch =
+    trimmedType !== normalizedType ? { $in: [trimmedType, normalizedType] } : normalizedType;
   const group = await CohortGroup.findOne({ cohortType: normalizedType }).lean();
 
   if (!group) {
     // If not in CohortGroup collection but students exist with this cohortType, synthesize group
-    const studentCount = await Cohort.countDocuments({ cohortType: normalizedType });
-    if (studentCount > 0) {
-      const students = await Cohort.find({ cohortType: normalizedType }).lean();
+    const students = await Cohort.find({ cohortType: cohortTypeMatch }).lean();
+    if (students.length > 0) {
       const stats = calculateCohortStats(students as unknown as ICohortDocument[]);
       return {
-        _id: normalizedType,
-        cohortType: normalizedType,
-        displayName: normalizedType.replace(/-/g, ' ').toUpperCase(),
-        description: 'Auto-detected Cohort Batch',
-        active: true,
-        order: 100,
+        _id: trimmedType,
+        cohortType: trimmedType,
+        displayName: formatCohortDisplayName(trimmedType),
+        description: 'Detected cohort batch roster',
+        active: false,
+        order: 200,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         stats,
@@ -179,7 +290,7 @@ export async function getCohortGroupByType(cohortType: string): Promise<CohortGr
     return null;
   }
 
-  const students = await Cohort.find({ cohortType: normalizedType }).lean();
+  const students = await Cohort.find({ cohortType: cohortTypeMatch }).lean();
   const stats = calculateCohortStats(students as unknown as ICohortDocument[]);
 
   return {
@@ -304,8 +415,11 @@ export async function getCohortStudents(
 }> {
   await connectDB();
 
-  const normalizedType = cohortType.trim().toLowerCase();
-  const query: Record<string, unknown> = { cohortType: normalizedType };
+  const trimmedType = cohortType.trim();
+  const normalizedType = trimmedType.toLowerCase();
+  const cohortTypeMatch =
+    trimmedType !== normalizedType ? { $in: [trimmedType, normalizedType] } : normalizedType;
+  const query: Record<string, unknown> = { cohortType: cohortTypeMatch };
 
   if (options?.filter === 'active') {
     query.active = true;
@@ -340,7 +454,7 @@ export async function getCohortStudents(
     .lean();
 
   // Find max weeks in cohort for percentage calculations
-  const allCohortStudents = await Cohort.find({ cohortType: normalizedType }, { attendance: 1 }).lean();
+  const allCohortStudents = await Cohort.find({ cohortType: cohortTypeMatch }, { attendance: 1 }).lean();
   let maxWeeks = 1;
   allCohortStudents.forEach((st) => {
     if (st.attendance && st.attendance.length > maxWeeks) {
@@ -350,7 +464,7 @@ export async function getCohortStudents(
 
   // Group all active cohort students by laptop number (1..15) for pairing and occupancy
   const activeCohortStudents = await Cohort.find(
-    { cohortType: normalizedType, isRemoved: false },
+    { cohortType: cohortTypeMatch, isRemoved: false },
     { barcode: 1, firstname: 1, surname: 1, assignedLaptop: 1 }
   ).lean();
 
