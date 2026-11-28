@@ -520,8 +520,10 @@ export function AppShell({
                 ? 'summaries'
                 : pathname.startsWith('/dashboard/attendance') || pathname.startsWith('/attendance')
                   ? 'attendance'
-                  : pathname.startsWith('/dashboard/leaderboard') || pathname.startsWith('/leaderboard')
-                    ? 'analytics'
+                  : pathname.startsWith('/dashboard/annual-stats')
+                    ? 'annual-stats'
+                    : pathname.startsWith('/dashboard/leaderboard') || pathname.startsWith('/leaderboard')
+                      ? 'analytics'
                     : pathname.startsWith('/dashboard/calendar')
                       ? 'calendar'
                       : pathname.startsWith('/dashboard/cohorts') || pathname.startsWith('/cohorts')
@@ -554,6 +556,7 @@ export function AppShell({
         { id: 'dashboard', label: 'Dashboard', icon: <LayersIcon size={20} /> },
         { id: 'tasks', label: 'Tasks Board', icon: <CheckCircleIcon size={20} /> },
         { id: 'analytics', label: 'Monthly Activity Leaderboard', icon: <TrophyIcon size={20} /> },
+        { id: 'annual-stats', label: 'Annual & Performance Stats', icon: <ActivityIcon size={20} />, badge: 'Reports', badgeVariant: 'primary' },
         { id: 'calendar', label: 'Operational Calendar', icon: <CalendarIcon size={20} /> },
       ]
     : [
@@ -563,6 +566,7 @@ export function AppShell({
         { id: 'patrons', label: 'Patron Directory', icon: <UsersIcon size={20} />, badge: formatNavCount(navStats.patrons) },
         { id: 'attendance', label: 'Attendant', icon: <BarcodeIcon size={20} /> },
         { id: 'analytics', label: 'Leaderboard & Stats', icon: <TrophyIcon size={20} /> },
+        { id: 'annual-stats', label: 'Annual & Performance Stats', icon: <ActivityIcon size={20} />, badge: 'Reports', badgeVariant: 'primary' },
         { id: 'calendar', label: 'Operational Calendar', icon: <CalendarIcon size={20} /> },
         { id: 'inventory', label: 'Asset Inventory', icon: <LayersIcon size={20} /> },
       ];
@@ -641,6 +645,7 @@ export function AppShell({
       else if (id === 'patrons') router.push('/dashboard/patrons');
       else if (id === 'attendance') router.push('/dashboard/attendance');
       else if (id === 'analytics') router.push('/dashboard/leaderboard');
+      else if (id === 'annual-stats') router.push('/dashboard/annual-stats');
       else if (id === 'calendar') router.push('/dashboard/calendar');
       else if (id === 'cohorts') router.push('/dashboard/cohorts');
       else if (id === 'competitions') router.push('/dashboard/competitions/reading');

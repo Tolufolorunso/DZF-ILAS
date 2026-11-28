@@ -429,6 +429,14 @@ DZF-ILAS is a ground-up rewrite delivering:
     - `summaryPoints` sums `pointsAwarded || points` from `BookSummary` records with `status: 'approved'` whose `reviewDate || reviewedAt || submissionDate` falls within the target range.
   - **Time Horizon Controls:** Supports both a dedicated **Calendar Year (Jan 1 - Dec 31)** selector (defaulting to current year, allowing historical years) and **Selected Period** mode synced with the Borrowing Statistics horizon.
 
+### Phase 23: Annual & Up-to-Date Institutional Performance Statistics (New)
+
+- **Annual & Up-to-Date Institutional Statistics Studio (`/dashboard/annual-stats`):**
+  - **Dual Period Engine:** Switch seamlessly between any active calendar year (e.g., `2026`, `2025`, historical years) and live **Up-to-Date (Cumulative & YTD Performance)** snapshots stamped with the exact server cut-off timestamp and comparative prior-period deltas.
+  - **All-Domain Institutional Rollups:** Aggregates raw database truth across Patrons, Literacy Class & Facility Attendance (`classType`, `className`, `Cohort.attendance`), Library Catalog & Inventory, Book Circulation (`uniqueBooksBorrowed`, return timeliness, holds), Book Summaries, Top 10 Reading Students, Cohorts & Certificates, Competitions, TransComm Knowledge Hub, Operational Calendar Events, and Staff Operations (Tasks & Requisitions).
+  - **Performance Rates & Leadership Scorecards:** Computes actionable rates including On-Time Return Rate, Collection Turnover Rate, Summary Approval Rate, Cohort Retention & Certification Rate, Competition Verification Rate, Task Completion Rate, and Requisition Fulfillment Rate.
+  - **Boss-Ready Executive Summary vs. Full Report & Print Pipeline:** Interactive on-screen switcher and isolated-iframe A4 Print/PDF dialog supporting **Executive Summary Report** (concise 1-2 page leadership brief) and **Full Comprehensive Report** (all monthly trends, breakdowns, and tables) with section filters and CSV export.
+
 ## 4. Data - What are we storing?
 
 All 15 core production entities plus Phase 5 model extensions:

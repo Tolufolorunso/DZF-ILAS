@@ -1,6 +1,6 @@
 # DZF-ILAS - Project Overview
 
-<!-- blueprint:source-hash 1bebdd5c930d29857a6298135f1a9b242b0e14b2620cf0872e35c9fa7b955d0a -->
+<!-- blueprint:source-hash 4d413118f1839cc06c99e2d7d798a6f3ec46af546ed96349f0a4ff82af0d813c -->
 
 > Centralized internal staff workspace and REST API backend for the Dzuels Educational Foundation (DZF), managing academic library cataloging, patron identity, circulation, and academy engagement.
 
@@ -78,6 +78,7 @@ DZF operates an academic library and digital academy in Nigeria (2,300+ monograp
 44. **Cohort Laptop Pairing Engine** - 15-laptop roster allocation with strict 2-student capacity and partner badges.
 45. **Desktop Workstation Guard** - `allowMobileWebAccess` (default `false`), `/dashboard/admin` card, `/dashboard/*` & `/auth/*` guard, splash screen.
 46. **Unique Books & Student Reading Top 10** - `uniqueBooksBorrowed` KPI alongside `totalCheckouts` (+ exports), plus modular Top 10 Students panel under Borrowing Statistics ranking strictly by borrowing + summary points across Jan-Dec Calendar Year or selected period (isolated from `/dashboard/leaderboard`).
+47. **Annual & Up-to-Date Performance Stats** - Unified `/dashboard/annual-stats` studio and `GET /api/stats/annual` supporting calendar years (`2026`, `2025`, history) and cumulative Up-to-Date performance (`mode=uptodate`) across all 10 DZF-ILAS operational domains, with Summary vs Full views, CSV export, and A4 iframe Print/PDF leadership reports.
 
 ## Data model
 
@@ -143,6 +144,7 @@ Not applicable. 100% internal non-profit platform for the Dzuels Educational Fou
   - `/dashboard/circulations` - Desk Terminal, Loans, History, Holds, and **Borrowing Statistics Studio** (with Unique Books Borrowed KPI, Top 10 Reading/Summary Students panel, and PDF/PNG exports)
   - `/dashboard/attendance` - Barcode scanner ("Attendant") & 1-click Literacy attendance
   - `/dashboard/leaderboard` - Monthly activity leaderboard & podium
+  - `/dashboard/annual-stats` - Annual & Up-to-Date performance stats studio, Executive Summary & Full A4 PDF/CSV reports
   - `/dashboard/calendar` - Operational calendar matrix & agenda
   - `/dashboard/inventory` - Asset inventory logs
   - `/dashboard/cohorts` - Digital literacy cohorts, rosters, Google Sheets sync, laptop allocation
