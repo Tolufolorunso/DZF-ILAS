@@ -38,6 +38,7 @@ import {
   DownloadIcon,
   PrinterIcon,
   RefreshIcon,
+  SearchIcon,
   TrophyIcon,
   UsersIcon,
 } from '@/components/ui/DZFIcons';
@@ -167,6 +168,8 @@ export default function AnnualStatsClient({ user, initialReport }: AnnualStatsCl
   const [loading, setLoading] = React.useState<boolean>(false);
   const [error, setError] = React.useState<string | null>(null);
   const [printOpen, setPrintOpen] = React.useState<boolean>(false);
+  const [studentAttSearch, setStudentAttSearch] = React.useState<string>('');
+  const [studentAttFilter, setStudentAttFilter] = React.useState<'all' | 'literacy' | 'library'>('all');
 
   const loadReport = React.useCallback(async (nextMode: AnnualPeriodMode, nextYear: number) => {
     setLoading(true);
@@ -256,6 +259,11 @@ export default function AnnualStatsClient({ user, initialReport }: AnnualStatsCl
         .join(',')
     );
     lines.push(
+      ['Literacy Attendance', 'Combined Literacy & Cohort Marks', report.attendance.literacySummary.combinedLiteracyAttendance, `Unique Students: ${report.attendance.literacySummary.combinedUniqueLiteracyStudents}`]
+        .map(escapeCsvCell)
+        .join(',')
+    );
+    lines.push(
       ['Competitions', 'Competition Entries', report.competitions.entriesInPeriod, `Teacher Verified: ${report.competitions.teacherVerifiedCount}`]
         .map(escapeCsvCell)
         .join(',')
@@ -289,6 +297,78 @@ export default function AnnualStatsClient({ user, initialReport }: AnnualStatsCl
           m.cohortAttendanceMarks,
           m.summariesApproved,
           m.eventsHeld,
+        ]
+          .map(escapeCsvCell)
+          .join(',')
+      );
+    }
+
+    lines.push('');
+    lines.push(
+      ['Cohort Batch', 'Unique Students Present', 'Present Marks', 'Absent Marks', 'Total Marks', 'Attendance Rate (%)']
+        .map(escapeCsvCell)
+        .join(',')
+    );
+    for (const cb of report.attendance.cohortBatchBreakdown) {
+      lines.push(
+        [
+          cb.displayName,
+          cb.uniqueStudentsPresent,
+          cb.presentMarks,
+          cb.absentMarks,
+          cb.totalMarks,
+          cb.attendanceRate,
+        ]
+          .map(escapeCsvCell)
+          .join(',')
+      );
+    }
+
+    lines.push('');
+    lines.push(
+      ['Student Grade/Class', 'Unique Students', 'Literacy Scans', 'Cohort Present', 'Library Visits', 'Other Sessions', 'Total Attended']
+        .map(escapeCsvCell)
+        .join(',')
+    );
+    for (const gr of report.attendance.byStudentClassGrade) {
+      lines.push(
+        [
+          gr.classGrade,
+          gr.uniqueStudents,
+          gr.literacyCheckIns,
+          gr.cohortPresentMarks,
+          gr.libraryVisits,
+          gr.otherSessions,
+          gr.totalAttended,
+        ]
+          .map(escapeCsvCell)
+          .join(',')
+      );
+    }
+
+    lines.push('');
+    lines.push(
+      ['Barcode', 'Student Name', 'Patron Type', 'Class/Grade', 'School', 'Literacy Classes', 'Cohort Present', 'Cohort Absent', 'Cohort Rate (%)', 'Library Visits', 'Other Sessions', 'Total Attended', 'Points', 'Programs']
+        .map(escapeCsvCell)
+        .join(',')
+    );
+    for (const stu of report.attendance.studentBreakdown) {
+      lines.push(
+        [
+          stu.patronBarcode,
+          stu.fullName,
+          stu.patronType,
+          stu.classGrade,
+          stu.schoolName,
+          stu.literacyCheckIns,
+          stu.cohortPresentMarks,
+          stu.cohortAbsentMarks,
+          stu.cohortAttendanceRate,
+          stu.libraryVisits,
+          stu.otherAcademySessions,
+          stu.totalAttended,
+          stu.pointsAwarded,
+          stu.programs.join(' | '),
         ]
           .map(escapeCsvCell)
           .join(',')
@@ -334,6 +414,24 @@ export default function AnnualStatsClient({ user, initialReport }: AnnualStatsCl
     { label: 'Certificates Issued', data: report.comparisons.deltas.certificatesIssued },
     { label: 'Operational Calendar Events', data: report.comparisons.deltas.eventsHeld },
   ];
+
+  const searchLower = studentAttSearch.trim().toLowerCase();
+  const filteredStudentAttendance = report.attendance.studentBreakdown.filter((stu) => {
+    if (studentAttFilter === 'literacy' && stu.literacyCheckIns + stu.cohortPresentMarks + stu.cohortAbsentMarks === 0) {
+      return false;
+    }
+    if (studentAttFilter === 'library' && stu.libraryVisits === 0) {
+      return false;
+    }
+    if (!searchLower) return true;
+    return (
+      stu.fullName.toLowerCase().includes(searchLower) ||
+      stu.patronBarcode.toLowerCase().includes(searchLower) ||
+      stu.classGrade.toLowerCase().includes(searchLower) ||
+      stu.schoolName.toLowerCase().includes(searchLower) ||
+      stu.programs.some((p) => p.toLowerCase().includes(searchLower))
+    );
+  });
 
   return (
     <Box sx={{ maxWidth: 1280, mx: 'auto', pb: 4 }}>
@@ -776,6 +874,195 @@ export default function AnnualStatsClient({ user, initialReport }: AnnualStatsCl
         </Grid>
       </Grid>
 
+      {/* Dedicated Literacy Class & Student Attendance Summary (Visible in BOTH Summary & Full) */}
+      <Box sx={{ mb: 3 }}>
+        <SectionCard
+          title="Literacy Class & Student Attendance Summary"
+          subtitle={`Combined Literacy & Cohort Attendance: ${report.attendance.literacySummary.combinedLiteracyAttendance.toLocaleString()} sessions (${report.attendance.literacySummary.combinedUniqueLiteracyStudents.toLocaleString()} unique students)`}
+        >
+          <Grid container spacing={2} sx={{ mb: 2.5 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <Box sx={{ p: 1.5, borderRadius: '10px', backgroundColor: dzfColors.surfaces.canvas, border: `1px solid ${dzfColors.surfaces.border}` }}>
+                <Typography variant="caption" sx={{ color: dzfColors.surfaces.textMuted, fontWeight: 600 }}>
+                  Combined Literacy Sessions
+                </Typography>
+                <Typography variant="h5" sx={{ fontWeight: 800, color: dzfColors.maroon[900] }}>
+                  {report.attendance.literacySummary.combinedLiteracyAttendance.toLocaleString()}
+                </Typography>
+                <Typography variant="caption" sx={{ color: dzfColors.navy[700] }}>
+                  {report.attendance.literacySummary.combinedUniqueLiteracyStudents.toLocaleString()} unique students
+                </Typography>
+              </Box>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <Box sx={{ p: 1.5, borderRadius: '10px', backgroundColor: dzfColors.surfaces.canvas, border: `1px solid ${dzfColors.surfaces.border}` }}>
+                <Typography variant="caption" sx={{ color: dzfColors.surfaces.textMuted, fontWeight: 600 }}>
+                  Literacy Class Scanner Scans
+                </Typography>
+                <Typography variant="h5" sx={{ fontWeight: 800, color: dzfColors.navy[900] }}>
+                  {report.attendance.literacySummary.literacyScannerCheckIns.toLocaleString()}
+                </Typography>
+                <Typography variant="caption" sx={{ color: dzfColors.navy[700] }}>
+                  {report.attendance.literacySummary.literacyUniqueStudents.toLocaleString()} unique students
+                </Typography>
+              </Box>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <Box sx={{ p: 1.5, borderRadius: '10px', backgroundColor: dzfColors.surfaces.canvas, border: `1px solid ${dzfColors.surfaces.border}` }}>
+                <Typography variant="caption" sx={{ color: dzfColors.surfaces.textMuted, fontWeight: 600 }}>
+                  Cohort Literacy Marks (Present)
+                </Typography>
+                <Typography variant="h5" sx={{ fontWeight: 800, color: dzfColors.status.success.badge }}>
+                  {report.attendance.literacySummary.cohortPresentMarks.toLocaleString()}
+                </Typography>
+                <Typography variant="caption" sx={{ color: dzfColors.navy[700] }}>
+                  {report.attendance.literacySummary.cohortAttendanceRate}% attendance rate ({report.attendance.literacySummary.cohortAbsentMarks} absent)
+                </Typography>
+              </Box>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <Box sx={{ p: 1.5, borderRadius: '10px', backgroundColor: dzfColors.surfaces.canvas, border: `1px solid ${dzfColors.surfaces.border}` }}>
+                <Typography variant="caption" sx={{ color: dzfColors.surfaces.textMuted, fontWeight: 600 }}>
+                  Total Unique Attending Patrons
+                </Typography>
+                <Typography variant="h5" sx={{ fontWeight: 800, color: dzfColors.navy[900] }}>
+                  {report.attendance.literacySummary.totalUniqueAttendingPatrons.toLocaleString()}
+                </Typography>
+                <Typography variant="caption" sx={{ color: dzfColors.navy[700] }}>
+                  Across all library & literacy sessions
+                </Typography>
+              </Box>
+            </Grid>
+          </Grid>
+
+          <Grid container spacing={2.5}>
+            <Grid size={{ xs: 12, md: 6 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: dzfColors.navy[900], mb: 1 }}>
+                Cohort Batch Literacy Attendance
+              </Typography>
+              {report.attendance.cohortBatchBreakdown.length === 0 ? (
+                <Typography variant="body2" sx={{ color: dzfColors.surfaces.textMuted, mb: 2 }}>
+                  No cohort literacy attendance marks recorded in this period.
+                </Typography>
+              ) : (
+                <TableContainer sx={{ mb: 2 }}>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell sx={{ fontWeight: 700 }}>Cohort Batch</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>Students</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>Present</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>Absent</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>Rate</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {report.attendance.cohortBatchBreakdown.map((cb) => (
+                        <TableRow key={cb.cohortType} hover>
+                          <TableCell sx={{ fontWeight: 600 }}>{cb.displayName}</TableCell>
+                          <TableCell align="right">{cb.uniqueStudentsPresent}</TableCell>
+                          <TableCell align="right">{cb.presentMarks}</TableCell>
+                          <TableCell align="right">{cb.absentMarks}</TableCell>
+                          <TableCell align="right">
+                            <Chip size="small" label={`${cb.attendanceRate}%`} sx={{ fontWeight: 700 }} />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: dzfColors.navy[900], mb: 1 }}>
+                Student Attendance by Class / Grade
+              </Typography>
+              {report.attendance.byStudentClassGrade.length === 0 ? (
+                <Typography variant="body2" sx={{ color: dzfColors.surfaces.textMuted }}>
+                  No student grade attendance breakdown recorded in this period.
+                </Typography>
+              ) : (
+                <TableContainer>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell sx={{ fontWeight: 700 }}>Class / Grade</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>Students</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>Literacy</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>Cohort</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>Library</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>Total</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {report.attendance.byStudentClassGrade.map((gr) => (
+                        <TableRow key={gr.classGrade} hover>
+                          <TableCell sx={{ fontWeight: 600 }}>{gr.classGrade}</TableCell>
+                          <TableCell align="right">{gr.uniqueStudents}</TableCell>
+                          <TableCell align="right">{gr.literacyCheckIns}</TableCell>
+                          <TableCell align="right">{gr.cohortPresentMarks}</TableCell>
+                          <TableCell align="right">{gr.libraryVisits}</TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 700 }}>{gr.totalAttended}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+            </Grid>
+
+            <Grid size={{ xs: 12, md: 6 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: dzfColors.navy[900], mb: 1 }}>
+                Top 10 Attending Students (Literacy & Library)
+              </Typography>
+              {report.attendance.studentBreakdown.length === 0 ? (
+                <Typography variant="body2" sx={{ color: dzfColors.surfaces.textMuted }}>
+                  No individual student attendance sessions recorded in this period.
+                </Typography>
+              ) : (
+                <TableContainer>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell sx={{ fontWeight: 700 }}>#</TableCell>
+                        <TableCell sx={{ fontWeight: 700 }}>Student</TableCell>
+                        <TableCell sx={{ fontWeight: 700 }}>Grade</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>Literacy</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>Cohort</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>Total</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {report.attendance.studentBreakdown.slice(0, 10).map((stu, idx) => (
+                        <TableRow key={`${stu.patronBarcode}-${idx}`} hover>
+                          <TableCell sx={{ fontWeight: 700 }}>{idx + 1}</TableCell>
+                          <TableCell>
+                            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                              {stu.fullName}
+                            </Typography>
+                            <Typography variant="caption" sx={{ color: dzfColors.surfaces.textMuted }}>
+                              {stu.patronBarcode}
+                            </Typography>
+                          </TableCell>
+                          <TableCell>{stu.classGrade}</TableCell>
+                          <TableCell align="right">{stu.literacyCheckIns}</TableCell>
+                          <TableCell align="right">
+                            {stu.cohortPresentMarks}
+                            {stu.cohortAbsentMarks > 0 ? `/${stu.cohortPresentMarks + stu.cohortAbsentMarks}` : ''}
+                          </TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 700 }}>
+                            {stu.totalAttended}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+            </Grid>
+          </Grid>
+        </SectionCard>
+      </Box>
+
       {/* Summary Quick Domain Snapshot Row */}
       <Grid container spacing={2} sx={{ mb: 3 }}>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
@@ -909,7 +1196,7 @@ export default function AnnualStatsClient({ user, initialReport }: AnnualStatsCl
                 subtitle={`Scanner points: ${report.attendance.totalPointsAwarded.toLocaleString()} pts | Cohort attendance rate: ${report.attendance.cohortSessionAttendance.cohortAttendanceRate}%`}
               >
                 {report.attendance.byClassType.length === 0 ? (
-                  <Typography variant="body2" sx={{ color: dzfColors.surfaces.textMuted }}>
+                  <Typography variant="body2" sx={{ color: dzfColors.surfaces.textMuted, mb: 2 }}>
                     No barcode attendance sessions recorded in this period.
                   </Typography>
                 ) : (
@@ -935,6 +1222,36 @@ export default function AnnualStatsClient({ user, initialReport }: AnnualStatsCl
                       </TableBody>
                     </Table>
                   </TableContainer>
+                )}
+
+                {report.attendance.topSessions.length > 0 && (
+                  <>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, color: dzfColors.navy[900], mb: 1 }}>
+                      Named Literacy & Library Sessions
+                    </Typography>
+                    <TableContainer sx={{ mb: 2 }}>
+                      <Table size="small">
+                        <TableHead>
+                          <TableRow>
+                            <TableCell sx={{ fontWeight: 700 }}>Class / Session Name</TableCell>
+                            <TableCell sx={{ fontWeight: 700 }}>Type</TableCell>
+                            <TableCell align="right" sx={{ fontWeight: 700 }}>Check-ins</TableCell>
+                            <TableCell align="right" sx={{ fontWeight: 700 }}>Students</TableCell>
+                          </TableRow>
+                        </TableHead>
+                        <TableBody>
+                          {report.attendance.topSessions.map((sess) => (
+                            <TableRow key={`${sess.classType}-${sess.className}`} hover>
+                              <TableCell sx={{ fontWeight: 600 }}>{sess.className}</TableCell>
+                              <TableCell>{sess.classType}</TableCell>
+                              <TableCell align="right">{sess.count}</TableCell>
+                              <TableCell align="right">{sess.uniquePatrons}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                  </>
                 )}
 
                 <Box
@@ -986,6 +1303,124 @@ export default function AnnualStatsClient({ user, initialReport }: AnnualStatsCl
               </SectionCard>
             </Grid>
           </Grid>
+
+          {/* Complete Student Attendance Breakdown Ledger (Searchable & Filterable) */}
+          <SectionCard
+            title="Student Attendance Breakdown (Literacy Classes, Cohorts & Library)"
+            subtitle={`Showing ${filteredStudentAttendance.length} of ${report.attendance.studentBreakdown.length} listed students (${report.attendance.literacySummary.totalUniqueAttendingPatrons} total unique attendees)`}
+          >
+            <Box
+              sx={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 1.5,
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                mb: 2,
+              }}
+            >
+              <TextField
+                size="small"
+                placeholder="Search student name, barcode, school, class, or cohort..."
+                value={studentAttSearch}
+                onChange={(e) => setStudentAttSearch(e.target.value)}
+                slotProps={{
+                  input: {
+                    startAdornment: (
+                      <Box sx={{ mr: 1, display: 'flex', color: dzfColors.surfaces.textMuted }}>
+                        <SearchIcon size={16} />
+                      </Box>
+                    ),
+                  },
+                }}
+                sx={{ minWidth: { xs: '100%', sm: 320 } }}
+              />
+
+              <ToggleButtonGroup
+                size="small"
+                exclusive
+                value={studentAttFilter}
+                onChange={(_e, val) => {
+                  if (val === 'all' || val === 'literacy' || val === 'library') {
+                    setStudentAttFilter(val);
+                  }
+                }}
+              >
+                <ToggleButton value="all" sx={{ textTransform: 'none', fontWeight: 600 }}>
+                  All Attendees
+                </ToggleButton>
+                <ToggleButton value="literacy" sx={{ textTransform: 'none', fontWeight: 600 }}>
+                  Literacy & Cohorts Only
+                </ToggleButton>
+                <ToggleButton value="library" sx={{ textTransform: 'none', fontWeight: 600 }}>
+                  Library Visits Only
+                </ToggleButton>
+              </ToggleButtonGroup>
+            </Box>
+
+            {filteredStudentAttendance.length === 0 ? (
+              <Typography variant="body2" sx={{ color: dzfColors.surfaces.textMuted, py: 2 }}>
+                No matching student attendance records for this filter/period.
+              </Typography>
+            ) : (
+              <TableContainer sx={{ maxHeight: 460 }}>
+                <Table size="small" stickyHeader>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell sx={{ fontWeight: 700 }}>#</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>Student & Barcode</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>Class & School</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>Literacy Scans</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>Cohort Present / Marked</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>Library Visits</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700 }}>Total Attended</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>Programs Attended</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {filteredStudentAttendance.map((stu, idx) => (
+                      <TableRow key={`${stu.patronBarcode}-full-${idx}`} hover>
+                        <TableCell sx={{ fontWeight: 700 }}>{idx + 1}</TableCell>
+                        <TableCell>
+                          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                            {stu.fullName}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: dzfColors.surfaces.textMuted }}>
+                            {stu.patronBarcode} ({stu.patronType})
+                          </Typography>
+                        </TableCell>
+                        <TableCell>
+                          <Typography variant="body2">{stu.classGrade}</Typography>
+                          {stu.schoolName && (
+                            <Typography variant="caption" sx={{ color: dzfColors.surfaces.textMuted }}>
+                              {stu.schoolName}
+                            </Typography>
+                          )}
+                        </TableCell>
+                        <TableCell align="right">{stu.literacyCheckIns}</TableCell>
+                        <TableCell align="right">
+                          {stu.cohortPresentMarks + stu.cohortAbsentMarks > 0
+                            ? `${stu.cohortPresentMarks} / ${stu.cohortPresentMarks + stu.cohortAbsentMarks} (${stu.cohortAttendanceRate}%)`
+                            : '-'}
+                        </TableCell>
+                        <TableCell align="right">{stu.libraryVisits}</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700, color: dzfColors.navy[900] }}>
+                          {stu.totalAttended}
+                        </TableCell>
+                        <TableCell>
+                          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                            {stu.programs.map((prog) => (
+                              <Chip key={prog} size="small" label={prog} sx={{ fontSize: '0.7rem' }} />
+                            ))}
+                          </Box>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
+          </SectionCard>
 
           {/* Circulation Books + Catalog Dewey & Inventory */}
           <Grid container spacing={2.5}>

@@ -260,7 +260,124 @@ export function AnnualStatsPrintDialog({
         `);
       }
 
-      // 4. Top 10 Reading Students (Included in Summary + Full)
+      // 4. Literacy Class & Student Attendance Breakdown (Summary + Full)
+      if (isIncluded('attendance')) {
+        const lit = report.attendance.literacySummary;
+        const batchAttRows = report.attendance.cohortBatchBreakdown
+          .map(
+            (cb) => `
+            <tr>
+              <td><strong>${escapeHtml(cb.displayName)}</strong></td>
+              <td class="num">${fmtNum(cb.uniqueStudentsPresent)}</td>
+              <td class="num">${fmtNum(cb.presentMarks)}</td>
+              <td class="num">${fmtNum(cb.absentMarks)}</td>
+              <td class="num"><strong>${cb.attendanceRate}%</strong></td>
+            </tr>
+          `
+          )
+          .join('');
+        const gradeRows = report.attendance.byStudentClassGrade
+          .map(
+            (gr) => `
+            <tr>
+              <td><strong>${escapeHtml(gr.classGrade)}</strong></td>
+              <td class="num">${fmtNum(gr.uniqueStudents)}</td>
+              <td class="num">${fmtNum(gr.literacyCheckIns)}</td>
+              <td class="num">${fmtNum(gr.cohortPresentMarks)}</td>
+              <td class="num">${fmtNum(gr.libraryVisits)}</td>
+              <td class="num"><strong>${fmtNum(gr.totalAttended)}</strong></td>
+            </tr>
+          `
+          )
+          .join('');
+        const typeRows = isFull
+          ? report.attendance.byClassType
+              .map(
+                (t) =>
+                  `<tr><td>${escapeHtml(t.label)}</td><td class="num">${fmtNum(t.count)}</td><td class="num">${fmtNum(t.uniquePatrons)}</td><td class="num">${fmtNum(t.points)}</td></tr>`
+              )
+              .join('')
+          : '';
+        const sessionRows = report.attendance.topSessions
+          .map(
+            (s) => `
+            <tr>
+              <td>${escapeHtml(s.className)}</td>
+              <td>${escapeHtml(s.classType)}</td>
+              <td class="num">${fmtNum(s.count)}</td>
+              <td class="num">${fmtNum(s.uniquePatrons)}</td>
+            </tr>
+          `
+          )
+          .join('');
+        const studentLimit = isFull ? 100 : 10;
+        const studentRows = report.attendance.studentBreakdown
+          .slice(0, studentLimit)
+          .map(
+            (stu, idx) => `
+            <tr>
+              <td>${idx + 1}</td>
+              <td><strong>${escapeHtml(stu.fullName)}</strong><br/><span style="color:#64748b;font-size:9px;">${escapeHtml(stu.patronBarcode)}</span></td>
+              <td>${escapeHtml(stu.classGrade)}${stu.schoolName ? `<br/><span style="color:#64748b;font-size:9px;">${escapeHtml(stu.schoolName)}</span>` : ''}</td>
+              <td class="num">${fmtNum(stu.literacyCheckIns)}</td>
+              <td class="num">${fmtNum(stu.cohortPresentMarks)} / ${fmtNum(stu.cohortPresentMarks + stu.cohortAbsentMarks)} (${stu.cohortAttendanceRate}%)</td>
+              <td class="num">${fmtNum(stu.libraryVisits)}</td>
+              <td class="num"><strong>${fmtNum(stu.totalAttended)}</strong></td>
+            </tr>
+          `
+          )
+          .join('');
+
+        const hasAttendanceActivity =
+          report.attendance.totalCheckIns > 0 ||
+          report.attendance.cohortSessionAttendance.totalMarksInPeriod > 0;
+
+        if (!hideEmptySections || hasAttendanceActivity) {
+          sectionsHtml.push(`
+            <div class="section-block">
+              <h2 class="section-title">Literacy Class & Student Attendance Breakdown</h2>
+              <p class="sub-line">
+                Combined Literacy & Cohort Attendance: <strong>${fmtNum(lit.combinedLiteracyAttendance)}</strong> (${fmtNum(lit.combinedUniqueLiteracyStudents)} unique students)
+                | Literacy Scanner Scans: <strong>${fmtNum(lit.literacyScannerCheckIns)}</strong> (${fmtNum(lit.literacyUniqueStudents)} students)
+                | Cohort Academy Rate: <strong>${lit.cohortAttendanceRate}%</strong> (${fmtNum(lit.cohortPresentMarks)} present / ${fmtNum(lit.cohortPresentMarks + lit.cohortAbsentMarks)} marked)
+                | All Unique Attending Patrons: <strong>${fmtNum(lit.totalUniqueAttendingPatrons)}</strong>
+              </p>
+              ${
+                typeRows
+                  ? `<p class="sub-line" style="margin-top:6px;"><strong>Attendance by Program Category:</strong></p>
+                     <table><thead><tr><th>Program / Class Category</th><th class="num">Check-ins</th><th class="num">Unique Patrons</th><th class="num">Points Awarded</th></tr></thead><tbody>${typeRows}</tbody></table>`
+                  : ''
+              }
+              ${
+                sessionRows
+                  ? `<p class="sub-line" style="margin-top:6px;"><strong>Literacy & Library Sessions:</strong></p>
+                     <table><thead><tr><th>Session Name</th><th>Type</th><th class="num">Check-ins</th><th class="num">Unique Patrons</th></tr></thead><tbody>${sessionRows}</tbody></table>`
+                  : ''
+              }
+              ${
+                batchAttRows
+                  ? `<p class="sub-line" style="margin-top:8px;"><strong>Digital Literacy Cohort Attendance by Batch:</strong></p>
+                     <table><thead><tr><th>Cohort Batch</th><th class="num">Unique Students</th><th class="num">Present Marks</th><th class="num">Absent Marks</th><th class="num">Attendance Rate</th></tr></thead><tbody>${batchAttRows}</tbody></table>`
+                  : ''
+              }
+              ${
+                gradeRows
+                  ? `<p class="sub-line" style="margin-top:8px;"><strong>Student Attendance by Class / Grade:</strong></p>
+                     <table><thead><tr><th>Class / Grade</th><th class="num">Unique Students</th><th class="num">Literacy Scans</th><th class="num">Cohort Present</th><th class="num">Library Visits</th><th class="num">Total Attended</th></tr></thead><tbody>${gradeRows}</tbody></table>`
+                  : ''
+              }
+              ${
+                studentRows
+                  ? `<p class="sub-line" style="margin-top:8px;"><strong>${isFull ? `Student Attendance Ledger (Top ${Math.min(100, report.attendance.studentBreakdown.length)} of ${fmtNum(lit.totalUniqueAttendingPatrons)})` : 'Top 10 Attending Students (Literacy & Academy)'}:</strong></p>
+                     <table><thead><tr><th>#</th><th>Student Name & Barcode</th><th>Class & School</th><th class="num">Literacy</th><th class="num">Cohort Present/Marked</th><th class="num">Library</th><th class="num">Total</th></tr></thead><tbody>${studentRows}</tbody></table>`
+                  : `<p class="empty-note">No individual student attendance sessions recorded in this period.</p>`
+              }
+            </div>
+          `);
+        }
+      }
+
+      // 5. Top 10 Reading Students (Included in Summary + Full)
       if (isIncluded('summaries') && (!hideEmptySections || report.topReadingStudents.length > 0)) {
         const rows = report.topReadingStudents
           .map(
@@ -343,31 +460,6 @@ export function AnnualStatsPrintDialog({
                 schoolRows
                   ? `<table><thead><tr><th>Partner School</th><th class="num">New in Period</th><th class="num">Cumulative Patrons</th></tr></thead><tbody>${schoolRows}</tbody></table>`
                   : `<p class="empty-note">No school breakdown recorded.</p>`
-              }
-            </div>
-          `);
-        }
-
-        if (
-          isIncluded('attendance') &&
-          (!hideEmptySections ||
-            report.attendance.totalCheckIns > 0 ||
-            report.attendance.cohortSessionAttendance.totalMarksInPeriod > 0)
-        ) {
-          const typeRows = report.attendance.byClassType
-            .map(
-              (t) =>
-                `<tr><td>${escapeHtml(t.label)}</td><td class="num">${fmtNum(t.count)}</td><td class="num">${fmtNum(t.uniquePatrons)}</td><td class="num">${fmtNum(t.points)}</td></tr>`
-            )
-            .join('');
-          sectionsHtml.push(`
-            <div class="section-block">
-              <h2 class="section-title">Literacy Class & Facility Attendance Breakdown</h2>
-              <p class="sub-line">Scanner Check-ins: <strong>${fmtNum(report.attendance.totalCheckIns)}</strong> (${fmtNum(report.attendance.uniquePatrons)} unique patrons) | Cohort Roster Attendance: <strong>${fmtNum(report.attendance.cohortSessionAttendance.presentMarksInPeriod)}/${fmtNum(report.attendance.cohortSessionAttendance.totalMarksInPeriod)}</strong> (${report.attendance.cohortSessionAttendance.cohortAttendanceRate}%)</p>
-              ${
-                typeRows
-                  ? `<table><thead><tr><th>Program / Class Category</th><th class="num">Check-ins</th><th class="num">Unique Patrons</th><th class="num">Points Awarded</th></tr></thead><tbody>${typeRows}</tbody></table>`
-                  : `<p class="empty-note">No scanner check-ins logged for this period.</p>`
               }
             </div>
           `);

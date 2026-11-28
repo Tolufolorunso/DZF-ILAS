@@ -142,6 +142,50 @@ export interface AnnualStatsReportDTO {
       absentMarksInPeriod: number;
       cohortAttendanceRate: number;
     };
+    literacySummary: {
+      literacyScannerCheckIns: number;
+      literacyUniqueStudents: number;
+      cohortPresentMarks: number;
+      cohortAbsentMarks: number;
+      cohortAttendanceRate: number;
+      combinedLiteracyAttendance: number;
+      combinedUniqueLiteracyStudents: number;
+      totalUniqueAttendingPatrons: number;
+    };
+    cohortBatchBreakdown: Array<{
+      cohortType: string;
+      displayName: string;
+      uniqueStudentsPresent: number;
+      presentMarks: number;
+      absentMarks: number;
+      totalMarks: number;
+      attendanceRate: number;
+    }>;
+    byStudentClassGrade: Array<{
+      classGrade: string;
+      uniqueStudents: number;
+      literacyCheckIns: number;
+      cohortPresentMarks: number;
+      libraryVisits: number;
+      otherSessions: number;
+      totalAttended: number;
+    }>;
+    studentBreakdown: Array<{
+      patronBarcode: string;
+      fullName: string;
+      patronType: string;
+      classGrade: string;
+      schoolName: string;
+      literacyCheckIns: number;
+      cohortPresentMarks: number;
+      cohortAbsentMarks: number;
+      cohortAttendanceRate: number;
+      libraryVisits: number;
+      otherAcademySessions: number;
+      totalAttended: number;
+      pointsAwarded: number;
+      programs: string[];
+    }>;
   };
   catalogAndInventory: {
     titlesAddedInPeriod: number;
@@ -316,6 +360,18 @@ function roundTwo(val: number): number {
 function toRate(numerator: number, denominator: number): number {
   if (denominator <= 0) return 0;
   return roundOne((numerator / denominator) * 100);
+}
+
+function normalizeClassGrade(raw: string): string {
+  const clean = raw.trim().replace(/\s+/g, ' ');
+  if (!clean) return '';
+  const jssMatch = clean.match(/^j\.?\s*s\.?\s*s\.?\s*(\d)$/i);
+  if (jssMatch) return `JSS ${jssMatch[1]}`;
+  const ssMatch = clean.match(/^s\.?\s*s\.?\s*(\d)$/i);
+  if (ssMatch) return `SS ${ssMatch[1]}`;
+  const pryMatch = clean.match(/^(?:primary|pry|p)\s*(\d)$/i);
+  if (pryMatch) return `Primary ${pryMatch[1]}`;
+  return clean;
 }
 
 function buildDelta(current: number, previous: number): PeriodDeltaMetric {
@@ -606,7 +662,7 @@ export async function getAnnualStats(
   ] = await Promise.all([
     discoverAvailableYears(currentYear, year),
     Patron.find({ isDeleted: { $ne: true } })
-      .select('patronType gender active registeredDate createdAt studentSchoolInfo barcode')
+      .select('firstname surname patronType gender active registeredDate createdAt studentSchoolInfo barcode')
       .lean(),
     Cataloging.find({})
       .select('title classification barcode copiesTotal copiesAvailable patronsCheckedOutHistory createdAt')
@@ -619,13 +675,13 @@ export async function getAnnualStats(
       .lean(),
     Hold.find({}).select('status createdAt').lean(),
     Attendance.find({})
-      .select('patronId patronBarcode classType className classDate points')
+      .select('patronId patronBarcode patronName classType className classDate points')
       .lean(),
     BookSummary.find({})
       .select('status points pointsAwarded rating submissionDate reviewDate reviewedAt')
       .lean(),
     Cohort.find({})
-      .select('cohortType barcode active isRemoved receivedCertificate assignedLaptop attendance createdAt')
+      .select('cohortType barcode firstname surname active isRemoved receivedCertificate assignedLaptop attendance createdAt')
       .lean(),
     CohortGroup.find({})
       .select('cohortType displayName active createdAt')
@@ -672,15 +728,34 @@ export async function getAnnualStats(
   const byGender = { male: 0, female: 0, unspecified: 0 };
   const schoolStats = new Map<string, { inPeriod: number; cumulative: number }>();
   const classStats = new Map<string, { inPeriod: number; cumulative: number }>();
+  const patronMetaById = new Map<
+    string,
+    { barcode: string; fullName: string; patronType: string; classGrade: string; schoolName: string }
+  >();
+  const patronMetaByBarcode = new Map<
+    string,
+    { barcode: string; fullName: string; patronType: string; classGrade: string; schoolName: string }
+  >();
 
   for (const p of patronsAll) {
-    const regDate = new Date(p.registeredDate || p.createdAt);
-    if (isNaN(regDate.getTime())) continue;
-
+    const pBarcode = (p.barcode || '').trim();
+    const pFullName = `${p.firstname || ''} ${p.surname || ''}`.trim() || pBarcode || 'Patron';
     const pType = (p.patronType || 'student') as keyof typeof byType;
     const pGender = p.gender === 'male' ? 'male' : p.gender === 'female' ? 'female' : 'unspecified';
     const schoolName = (p.studentSchoolInfo?.schoolName || '').trim();
-    const className = (p.studentSchoolInfo?.currentClass || '').trim();
+    const className = normalizeClassGrade(p.studentSchoolInfo?.currentClass || '');
+    const meta = {
+      barcode: pBarcode,
+      fullName: pFullName,
+      patronType: pType,
+      classGrade: className || (pType === 'student' ? 'Unspecified' : pType),
+      schoolName,
+    };
+    patronMetaById.set(String(p._id), meta);
+    if (pBarcode) patronMetaByBarcode.set(pBarcode, meta);
+
+    const regDate = new Date(p.registeredDate || p.createdAt);
+    if (isNaN(regDate.getTime())) continue;
 
     if (regDate <= toDate) {
       cumulativeTotalAtCutoff++;
@@ -935,12 +1010,15 @@ export async function getAnnualStats(
     }
   }
 
-  // 5. Attendance (Literacy, Library, Workshop, Cohort, etc.)
+  // 5. Attendance (Literacy, Library, Workshop, Cohort, etc. + Per-Student Breakdown)
   let totalCheckIns = 0;
   let totalAttendancePoints = 0;
   let compCurrCheckIns = 0;
   let compPrevCheckIns = 0;
   const attUniquePatrons = new Set<string>();
+  const literacyScannerStudents = new Set<string>();
+  const combinedLiteracyStudents = new Set<string>();
+  const allAttendingPatrons = new Set<string>();
   const classTypeMap = new Map<
     string,
     { count: number; patrons: Set<string>; points: number }
@@ -950,10 +1028,65 @@ export async function getAnnualStats(
     { className: string; classType: string; count: number; patrons: Set<string> }
   >();
 
+  interface StudentAttendanceAcc {
+    patronBarcode: string;
+    fullName: string;
+    patronType: string;
+    classGrade: string;
+    schoolName: string;
+    literacyCheckIns: number;
+    cohortPresentMarks: number;
+    cohortAbsentMarks: number;
+    libraryVisits: number;
+    otherAcademySessions: number;
+    pointsAwarded: number;
+    programs: Set<string>;
+  }
+  const studentAttMap = new Map<string, StudentAttendanceAcc>();
+  const gradeAttMap = new Map<
+    string,
+    {
+      students: Set<string>;
+      literacyCheckIns: number;
+      cohortPresentMarks: number;
+      libraryVisits: number;
+      otherSessions: number;
+    }
+  >();
+
+  const ensureStudentAcc = (
+    key: string,
+    fallbackBarcode: string,
+    fallbackName: string
+  ): StudentAttendanceAcc => {
+    const existing = studentAttMap.get(key);
+    if (existing) return existing;
+    const pMeta =
+      patronMetaById.get(key) ||
+      (fallbackBarcode ? patronMetaByBarcode.get(fallbackBarcode) : undefined);
+    const created: StudentAttendanceAcc = {
+      patronBarcode: pMeta?.barcode || fallbackBarcode || key,
+      fullName: pMeta?.fullName || fallbackName || fallbackBarcode || 'Unknown Student',
+      patronType: pMeta?.patronType || 'student',
+      classGrade: pMeta?.classGrade || 'Unspecified',
+      schoolName: pMeta?.schoolName || '',
+      literacyCheckIns: 0,
+      cohortPresentMarks: 0,
+      cohortAbsentMarks: 0,
+      libraryVisits: 0,
+      otherAcademySessions: 0,
+      pointsAwarded: 0,
+      programs: new Set<string>(),
+    };
+    studentAttMap.set(key, created);
+    return created;
+  };
+
   for (const att of attendanceAll) {
     const dt = new Date(att.classDate);
     if (isNaN(dt.getTime())) continue;
-    const pKey = (att.patronId ? String(att.patronId) : '') || (att.patronBarcode || '').trim();
+    const pBarcode = (att.patronBarcode || '').trim();
+    const pKey = pBarcode || (att.patronId ? String(att.patronId) : '');
 
     if (dt >= utcFromDate && dt <= utcToDate) {
       totalCheckIns++;
@@ -962,6 +1095,7 @@ export async function getAnnualStats(
       if (pKey) {
         attUniquePatrons.add(pKey);
         activeEngagedPatrons.add(pKey);
+        allAttendingPatrons.add(pKey);
       }
 
       const cType = (att.classType || 'other').trim();
@@ -986,6 +1120,37 @@ export async function getAnnualStats(
       sEntry.count++;
       if (pKey) sEntry.patrons.add(pKey);
       sessionMap.set(sKey, sEntry);
+
+      if (pKey) {
+        const stuAcc = ensureStudentAcc(pKey, pBarcode, (att.patronName || '').trim());
+        stuAcc.pointsAwarded += pts;
+        stuAcc.programs.add(sName);
+        if (cType === 'literacy') {
+          stuAcc.literacyCheckIns++;
+          literacyScannerStudents.add(pKey);
+          combinedLiteracyStudents.add(pKey);
+        } else if (cType === 'library') {
+          stuAcc.libraryVisits++;
+        } else {
+          stuAcc.otherAcademySessions++;
+          if (cType === 'cohort' || cType === 'reading_club') {
+            combinedLiteracyStudents.add(pKey);
+          }
+        }
+
+        const gEntry = gradeAttMap.get(stuAcc.classGrade) || {
+          students: new Set<string>(),
+          literacyCheckIns: 0,
+          cohortPresentMarks: 0,
+          libraryVisits: 0,
+          otherSessions: 0,
+        };
+        gEntry.students.add(pKey);
+        if (cType === 'literacy') gEntry.literacyCheckIns++;
+        else if (cType === 'library') gEntry.libraryVisits++;
+        else gEntry.otherSessions++;
+        gradeAttMap.set(stuAcc.classGrade, gEntry);
+      }
 
       const mb = monthMap.get(formatUtcMonthKey(dt));
       if (mb) mb.attendanceCheckIns++;
@@ -1087,11 +1252,17 @@ export async function getAnnualStats(
   let cohortAbsentMarks = 0;
   let compCurrEnrollments = 0;
   let compPrevEnrollments = 0;
+  const cohortBatchAttMap = new Map<
+    string,
+    { presentStudents: Set<string>; presentMarks: number; absentMarks: number; totalMarks: number }
+  >();
 
   for (const c of cohortsAll) {
     const cCreated = new Date(c.createdAt);
     if (isNaN(cCreated.getTime())) continue;
     const cType = c.cohortType || 'cohort';
+    const cBarcode = (c.barcode || '').trim();
+    const cName = `${c.firstname || ''} ${c.surname || ''}`.trim() || cBarcode || 'Cohort Student';
     const bEntry = batchStatsMap.get(cType) || {
       enrolledInPeriod: 0,
       total: 0,
@@ -1132,16 +1303,123 @@ export async function getAnnualStats(
       if (isNaN(mDate.getTime())) continue;
       if (mDate >= utcFromDate && mDate <= utcToDate) {
         cohortTotalMarks++;
-        if (mark.attended) {
+        const batchAtt = cohortBatchAttMap.get(cType) || {
+          presentStudents: new Set<string>(),
+          presentMarks: 0,
+          absentMarks: 0,
+          totalMarks: 0,
+        };
+        batchAtt.totalMarks++;
+
+        if (cBarcode) {
+          const stuAcc = ensureStudentAcc(cBarcode, cBarcode, cName);
+          stuAcc.programs.add(cohortGroupDisplayMap.get(cType) || cType);
+          const gEntry = gradeAttMap.get(stuAcc.classGrade) || {
+            students: new Set<string>(),
+            literacyCheckIns: 0,
+            cohortPresentMarks: 0,
+            libraryVisits: 0,
+            otherSessions: 0,
+          };
+
+          if (mark.attended) {
+            cohortPresentMarks++;
+            batchAtt.presentMarks++;
+            batchAtt.presentStudents.add(cBarcode);
+            stuAcc.cohortPresentMarks++;
+            combinedLiteracyStudents.add(cBarcode);
+            activeEngagedPatrons.add(cBarcode);
+            allAttendingPatrons.add(cBarcode);
+            gEntry.students.add(cBarcode);
+            gEntry.cohortPresentMarks++;
+            const mb = monthMap.get(formatUtcMonthKey(mDate));
+            if (mb) mb.cohortAttendanceMarks++;
+          } else {
+            cohortAbsentMarks++;
+            batchAtt.absentMarks++;
+            stuAcc.cohortAbsentMarks++;
+          }
+          gradeAttMap.set(stuAcc.classGrade, gEntry);
+        } else if (mark.attended) {
           cohortPresentMarks++;
+          batchAtt.presentMarks++;
           const mb = monthMap.get(formatUtcMonthKey(mDate));
           if (mb) mb.cohortAttendanceMarks++;
         } else {
           cohortAbsentMarks++;
+          batchAtt.absentMarks++;
         }
+        cohortBatchAttMap.set(cType, batchAtt);
+      }
+
+      if (mark.attended) {
+        if (mDate >= compCurrUtcFrom && mDate <= compCurrUtcTo) compCurrCheckIns++;
+        if (mDate >= compPrevUtcFrom && mDate <= compPrevUtcTo) compPrevCheckIns++;
       }
     }
   }
+
+  const cohortBatchBreakdown = Array.from(cohortBatchAttMap.entries())
+    .map(([cohortType, stats]) => ({
+      cohortType,
+      displayName: cohortGroupDisplayMap.get(cohortType) || cohortType,
+      uniqueStudentsPresent: stats.presentStudents.size,
+      presentMarks: stats.presentMarks,
+      absentMarks: stats.absentMarks,
+      totalMarks: stats.totalMarks,
+      attendanceRate: toRate(stats.presentMarks, stats.totalMarks),
+    }))
+    .sort((a, b) => b.presentMarks - a.presentMarks || b.totalMarks - a.totalMarks);
+
+  const byStudentClassGrade = Array.from(gradeAttMap.entries())
+    .map(([classGrade, val]) => ({
+      classGrade,
+      uniqueStudents: val.students.size,
+      literacyCheckIns: val.literacyCheckIns,
+      cohortPresentMarks: val.cohortPresentMarks,
+      libraryVisits: val.libraryVisits,
+      otherSessions: val.otherSessions,
+      totalAttended:
+        val.literacyCheckIns + val.cohortPresentMarks + val.libraryVisits + val.otherSessions,
+    }))
+    .filter((row) => row.totalAttended > 0)
+    .sort((a, b) => b.totalAttended - a.totalAttended);
+
+  const studentBreakdown = Array.from(studentAttMap.values())
+    .map((stu) => {
+      const totalAttended =
+        stu.literacyCheckIns +
+        stu.cohortPresentMarks +
+        stu.libraryVisits +
+        stu.otherAcademySessions;
+      const cohortMarked = stu.cohortPresentMarks + stu.cohortAbsentMarks;
+      return {
+        patronBarcode: stu.patronBarcode,
+        fullName: stu.fullName,
+        patronType: stu.patronType,
+        classGrade: stu.classGrade,
+        schoolName: stu.schoolName,
+        literacyCheckIns: stu.literacyCheckIns,
+        cohortPresentMarks: stu.cohortPresentMarks,
+        cohortAbsentMarks: stu.cohortAbsentMarks,
+        cohortAttendanceRate: toRate(stu.cohortPresentMarks, cohortMarked),
+        libraryVisits: stu.libraryVisits,
+        otherAcademySessions: stu.otherAcademySessions,
+        totalAttended,
+        pointsAwarded: stu.pointsAwarded,
+        programs: Array.from(stu.programs).sort(),
+      };
+    })
+    .filter((row) => row.totalAttended > 0 || row.cohortAbsentMarks > 0)
+    .sort(
+      (a, b) =>
+        b.totalAttended - a.totalAttended ||
+        b.literacyCheckIns +
+          b.cohortPresentMarks -
+          (a.literacyCheckIns + a.cohortPresentMarks) ||
+        a.fullName.localeCompare(b.fullName)
+    )
+    .slice(0, 250);
 
   const batchBreakdown = Array.from(batchStatsMap.entries())
     .map(([cohortType, stats]) => ({
@@ -1429,6 +1707,20 @@ export async function getAnnualStats(
         absentMarksInPeriod: cohortAbsentMarks,
         cohortAttendanceRate: toRate(cohortPresentMarks, cohortTotalMarks),
       },
+      literacySummary: {
+        literacyScannerCheckIns: classTypeMap.get('literacy')?.count || 0,
+        literacyUniqueStudents: literacyScannerStudents.size,
+        cohortPresentMarks,
+        cohortAbsentMarks,
+        cohortAttendanceRate: toRate(cohortPresentMarks, cohortTotalMarks),
+        combinedLiteracyAttendance:
+          (classTypeMap.get('literacy')?.count || 0) + cohortPresentMarks,
+        combinedUniqueLiteracyStudents: combinedLiteracyStudents.size,
+        totalUniqueAttendingPatrons: allAttendingPatrons.size,
+      },
+      cohortBatchBreakdown,
+      byStudentClassGrade,
+      studentBreakdown,
     },
     catalogAndInventory: {
       titlesAddedInPeriod,
