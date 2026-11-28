@@ -219,6 +219,26 @@ export async function getCohortsOverviewData(): Promise<{
     });
   }
 
+  // Deterministic start-to-last cohort order: cohort-N numerically first, then explicit order, then natural cohortType
+  const getCohortSortTuple = (g: CohortGroupWithStats): [number, number, string] => {
+    const standardMatch = g.cohortType.trim().match(/^cohort-(\d+)$/i);
+    if (standardMatch) {
+      return [0, Number(standardMatch[1]), g.cohortType];
+    }
+    return [1, g.order ?? 100, g.cohortType];
+  };
+
+  enrichedGroups.sort((a, b) => {
+    const [groupA, orderA, typeA] = getCohortSortTuple(a);
+    const [groupB, orderB, typeB] = getCohortSortTuple(b);
+    if (groupA !== groupB) return groupA - groupB;
+    if (orderA !== orderB) return orderA - orderB;
+    return typeA.localeCompare(typeB, undefined, {
+      numeric: true,
+      sensitivity: 'base',
+    });
+  });
+
   const baseOverall = calculateCohortStats(allStudents as unknown as ICohortDocument[]);
   const activeCohorts = enrichedGroups.filter((g) => g.active).length;
   const cohortsWithStudents = enrichedGroups.filter((g) => g.stats.totalStudents > 0).length;
@@ -816,7 +836,11 @@ export async function addStudentAttendanceRecord(
  */
 export async function getCohortStudentsForSync(cohortType: string): Promise<ICohortDocument[]> {
   await connectDB();
-  return Cohort.find({ cohortType: cohortType.trim().toLowerCase() })
+  const trimmedType = cohortType.trim();
+  const normalizedType = trimmedType.toLowerCase();
+  const cohortTypeMatch =
+    trimmedType !== normalizedType ? { $in: [trimmedType, normalizedType] } : normalizedType;
+  return Cohort.find({ cohortType: cohortTypeMatch })
     .sort({ isRemoved: 1, receivedCertificate: -1, surname: 1, firstname: 1 });
 }
 

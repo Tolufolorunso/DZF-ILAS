@@ -246,18 +246,29 @@ async function getSpreadsheetTabs(spreadsheetId: string, token: string): Promise
 }
 
 /**
- * Ensure a tab with given title exists, creating it if necessary
+ * Ensure a tab with given title (or cohortType alias) exists, creating it if necessary
  */
 async function ensureSheetTab(
   spreadsheetId: string,
   tabTitle: string,
-  token: string
-): Promise<{ sheetId: number; isNew: boolean; spreadsheetTitle: string }> {
-  const { title: spreadsheetTitle, tabs } = await getSpreadsheetTabs(spreadsheetId, token);
-  const existingTab = tabs.find((t) => t.title.toLowerCase() === tabTitle.toLowerCase());
+  cohortType: string,
+  token: string,
+  preloaded?: { title: string; tabs: SheetTabInfo[] }
+): Promise<{ sheetId: number; resolvedTitle: string; isNew: boolean; spreadsheetTitle: string }> {
+  const { title: spreadsheetTitle, tabs } = preloaded || (await getSpreadsheetTabs(spreadsheetId, token));
+  const existingTab = tabs.find(
+    (t) =>
+      t.title.toLowerCase() === tabTitle.toLowerCase() ||
+      t.title.toLowerCase() === cohortType.toLowerCase()
+  );
 
   if (existingTab) {
-    return { sheetId: existingTab.sheetId, isNew: false, spreadsheetTitle };
+    return {
+      sheetId: existingTab.sheetId,
+      resolvedTitle: existingTab.title,
+      isNew: false,
+      spreadsheetTitle,
+    };
   }
 
   // Create new tab
@@ -295,29 +306,46 @@ async function ensureSheetTab(
   };
 
   const newSheetId = result.replies?.[0]?.addSheet?.properties?.sheetId || 0;
-  return { sheetId: newSheetId, isNew: true, spreadsheetTitle };
+  if (preloaded) {
+    preloaded.tabs.push({ sheetId: newSheetId, title: tabTitle });
+  }
+  return { sheetId: newSheetId, resolvedTitle: tabTitle, isNew: true, spreadsheetTitle };
 }
 
 /**
  * Synchronize a cohort's complete student roster to Google Sheets
  */
-export async function syncCohortRosterToGoogleSheets(cohortType: string): Promise<GoogleSheetsSyncResult> {
-  const normalizedType = cohortType.trim().toLowerCase();
+export async function syncCohortRosterToGoogleSheets(
+  cohortType: string,
+  preloadedContext?: {
+    token: string;
+    spreadsheetMeta: { title: string; tabs: SheetTabInfo[] };
+    displayName?: string;
+  }
+): Promise<GoogleSheetsSyncResult> {
+  const cleanCohortType = cohortType.trim();
   const spreadsheetId = process.env.GOOGLE_SHEET_ID;
 
   if (!spreadsheetId) {
     throw new Error('GOOGLE_SHEET_ID environment variable is missing.');
   }
 
-  const token = await getGoogleServiceAccountToken();
-  const cohortGroup = await getCohortGroupByType(normalizedType);
-  const tabName = cohortGroup?.displayName || normalizedType;
+  const token = preloadedContext?.token || (await getGoogleServiceAccountToken());
+  const resolvedDisplayName =
+    preloadedContext?.displayName || (await getCohortGroupByType(cleanCohortType))?.displayName;
+  const preferredTabName = resolvedDisplayName || cleanCohortType;
 
-  // 1. Ensure worksheet tab exists
-  const { sheetId, spreadsheetTitle } = await ensureSheetTab(spreadsheetId, tabName, token);
+  // 1. Ensure worksheet tab exists (matching either displayName or raw cohortType)
+  const { sheetId, resolvedTitle: tabName, spreadsheetTitle } = await ensureSheetTab(
+    spreadsheetId,
+    preferredTabName,
+    cleanCohortType,
+    token,
+    preloadedContext?.spreadsheetMeta
+  );
 
   // 2. Fetch live students from DB
-  const rawStudents = await getCohortStudentsForSync(normalizedType);
+  const rawStudents = await getCohortStudentsForSync(cleanCohortType);
 
   // Compute maximum weeks recorded in attendance
   let maxWeeks = 1;
@@ -377,9 +405,9 @@ export async function syncCohortRosterToGoogleSheets(cohortType: string): Promis
   const allRows = [headerRow, ...dataRows];
 
   // 4. Overwrite values in tab
-  // Clear existing content up to row 500
+  // Clear existing content up to row 2000
   await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/'${encodeURIComponent(tabName)}'!A1:L500:clear`,
+    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/'${encodeURIComponent(tabName)}'!A1:L2000:clear`,
     {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
@@ -534,7 +562,7 @@ export async function syncCohortRosterToGoogleSheets(cohortType: string): Promis
 
   return {
     success: true,
-    cohortType: normalizedType,
+    cohortType: cleanCohortType,
     sheetTitle: tabName,
     syncedStudentsCount: dataRows.length,
     certifiedCount,
@@ -549,12 +577,14 @@ export async function syncCohortRosterToGoogleSheets(cohortType: string): Promis
 }
 
 /**
- * Synchronize all active cohorts to Google Sheets
+ * Synchronize all cohorts in order from the start cohort through the last cohort to Google Sheets
  */
 export async function syncAllActiveCohortsToGoogleSheets(): Promise<{
   success: boolean;
   results: GoogleSheetsSyncResult[];
   totalSynced: number;
+  syncedCohortsCount: number;
+  totalCohortsCount: number;
   spreadsheetUrl: string;
 }> {
   const token = await getGoogleServiceAccountToken();
@@ -563,43 +593,49 @@ export async function syncAllActiveCohortsToGoogleSheets(): Promise<{
     throw new Error('GOOGLE_SHEET_ID is not configured.');
   }
 
-  await getSpreadsheetTabs(spreadsheetId, token);
+  const spreadsheetMeta = await getSpreadsheetTabs(spreadsheetId, token);
   const results: GoogleSheetsSyncResult[] = [];
   let totalSynced = 0;
 
-  // Get active cohort types from DB
+  // Fetch all cohort batches ordered from first cohort to last cohort
   const { getAllCohortGroups } = await import('./service');
   const groups = await getAllCohortGroups();
 
   for (const group of groups) {
-    if (group.active && group.stats.totalStudents > 0) {
-      try {
-        const res = await syncCohortRosterToGoogleSheets(group.cohortType);
-        results.push(res);
-        totalSynced += res.syncedStudentsCount;
-      } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : String(err);
-        results.push({
-          success: false,
-          cohortType: group.cohortType,
-          sheetTitle: group.displayName || group.cohortType,
-          syncedStudentsCount: 0,
-          certifiedCount: 0,
-          removedCount: 0,
-          activeCount: 0,
-          spreadsheetId,
-          spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${spreadsheetId}`,
-          syncedAt: new Date().toISOString(),
-          message: `Failed: ${message}`,
-        });
-      }
+    try {
+      const res = await syncCohortRosterToGoogleSheets(group.cohortType, {
+        token,
+        spreadsheetMeta,
+        displayName: group.displayName || group.cohortType,
+      });
+      results.push(res);
+      totalSynced += res.syncedStudentsCount;
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      results.push({
+        success: false,
+        cohortType: group.cohortType,
+        sheetTitle: group.displayName || group.cohortType,
+        syncedStudentsCount: 0,
+        certifiedCount: 0,
+        removedCount: 0,
+        activeCount: 0,
+        spreadsheetId,
+        spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${spreadsheetId}`,
+        syncedAt: new Date().toISOString(),
+        message: `Failed: ${message}`,
+      });
     }
   }
 
+  const syncedCohortsCount = results.filter((r) => r.success).length;
+
   return {
-    success: results.some((r) => r.success),
+    success: results.length > 0 && syncedCohortsCount > 0,
     results,
     totalSynced,
+    syncedCohortsCount,
+    totalCohortsCount: groups.length,
     spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${spreadsheetId}`,
   };
 }

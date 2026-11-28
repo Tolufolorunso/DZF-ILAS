@@ -247,9 +247,20 @@ export default function CohortClient({
       const res = await fetch('/api/cohorts/sync', { method: 'POST' });
       const data = await res.json();
       if (data.success) {
+        const syncedBatches = typeof data.syncedCohortsCount === 'number'
+          ? data.syncedCohortsCount
+          : (data.results || []).filter((r: GoogleSheetsSyncResult) => r.success).length;
+        const totalBatches = typeof data.totalCohortsCount === 'number'
+          ? data.totalCohortsCount
+          : (data.results || []).length;
+        const failedBatches = (data.results || []).filter((r: GoogleSheetsSyncResult) => !r.success);
+
         setSyncMessage({
-          type: 'success',
-          text: `Batch sync complete! Successfully synchronized ${data.totalSynced} student(s) across all active cohorts.`,
+          type: failedBatches.length > 0 ? 'error' : 'success',
+          text:
+            failedBatches.length > 0
+              ? `Partially synced ${syncedBatches}/${totalBatches} cohorts (${data.totalSynced} students). Failed: ${failedBatches.map((r: GoogleSheetsSyncResult) => `${r.sheetTitle}: ${r.message}`).join('; ')}`
+              : `Batch sync complete! Updated ${syncedBatches} of ${totalBatches} cohorts (${data.totalSynced} student rows) from first to last cohort.`,
         });
         refreshCohorts();
       } else {
