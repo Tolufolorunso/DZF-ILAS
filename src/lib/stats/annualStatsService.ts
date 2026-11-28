@@ -46,6 +46,19 @@ export interface MonthlyBreakdownBucket {
   eventsHeld: number;
 }
 
+export interface WeeklyLiteracyClassRow {
+  sessionKey: string;
+  weekNumber: number | null;
+  weekLabel: string;
+  date: string;
+  programName: string;
+  source: 'cohort' | 'scanner';
+  presentCount: number;
+  absentCount: number;
+  totalMarked: number;
+  attendanceRate: number;
+}
+
 export interface AnnualStatsReportDTO {
   meta: {
     mode: AnnualPeriodMode;
@@ -186,6 +199,20 @@ export interface AnnualStatsReportDTO {
       pointsAwarded: number;
       programs: string[];
     }>;
+    weeklySummary: {
+      totalSessions: number;
+      totalPresentMarks: number;
+      totalAbsentMarks: number;
+      averagePresentPerSession: number;
+      averageAttendanceRate: number;
+      peakSession: {
+        weekLabel: string;
+        date: string;
+        programName: string;
+        presentCount: number;
+      } | null;
+    };
+    weeklyClasses: WeeklyLiteracyClassRow[];
   };
   catalogAndInventory: {
     titlesAddedInPeriod: number;
@@ -1053,6 +1080,26 @@ export async function getAnnualStats(
       otherSessions: number;
     }
   >();
+  const weeklyClassMap = new Map<
+    string,
+    {
+      weekNumber: number | null;
+      weekLabel: string;
+      date: string;
+      programName: string;
+      source: 'cohort' | 'scanner';
+      presentCount: number;
+      absentCount: number;
+    }
+  >();
+
+  const getIsoWeek = (d: Date): number => {
+    const tmp = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+    const dayNum = tmp.getUTCDay() || 7;
+    tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+    return Math.ceil(((tmp.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  };
 
   const ensureStudentAcc = (
     key: string,
@@ -1120,6 +1167,23 @@ export async function getAnnualStats(
       sEntry.count++;
       if (pKey) sEntry.patrons.add(pKey);
       sessionMap.set(sKey, sEntry);
+
+      if (cType !== 'library') {
+        const dateStr = dt.toISOString().slice(0, 10);
+        const isoWk = getIsoWeek(dt);
+        const wKey = `scanner::${cType}::${sName.toLowerCase()}::${dateStr}`;
+        const wEntry = weeklyClassMap.get(wKey) || {
+          weekNumber: isoWk,
+          weekLabel: `Week ${isoWk}`,
+          date: dateStr,
+          programName: sName,
+          source: 'scanner' as const,
+          presentCount: 0,
+          absentCount: 0,
+        };
+        wEntry.presentCount++;
+        weeklyClassMap.set(wKey, wEntry);
+      }
 
       if (pKey) {
         const stuAcc = ensureStudentAcc(pKey, pBarcode, (att.patronName || '').trim());
@@ -1303,6 +1367,24 @@ export async function getAnnualStats(
       if (isNaN(mDate.getTime())) continue;
       if (mDate >= utcFromDate && mDate <= utcToDate) {
         cohortTotalMarks++;
+        const dateStr = mDate.toISOString().slice(0, 10);
+        const weekNum = typeof mark.week === 'number' && !isNaN(mark.week) ? mark.week : null;
+        const wkNumEffective = weekNum ?? getIsoWeek(mDate);
+        const cohortProgram = cohortGroupDisplayMap.get(cType) || cType;
+        const wkKey = `cohort::${cType}::${wkNumEffective}::${dateStr}`;
+        const wkEntry = weeklyClassMap.get(wkKey) || {
+          weekNumber: wkNumEffective,
+          weekLabel: `Week ${wkNumEffective}`,
+          date: dateStr,
+          programName: cohortProgram,
+          source: 'cohort' as const,
+          presentCount: 0,
+          absentCount: 0,
+        };
+        if (mark.attended) wkEntry.presentCount++;
+        else wkEntry.absentCount++;
+        weeklyClassMap.set(wkKey, wkEntry);
+
         const batchAtt = cohortBatchAttMap.get(cType) || {
           presentStudents: new Set<string>(),
           presentMarks: 0,
@@ -1420,6 +1502,55 @@ export async function getAnnualStats(
         a.fullName.localeCompare(b.fullName)
     )
     .slice(0, 250);
+
+  const weeklyClasses: WeeklyLiteracyClassRow[] = Array.from(weeklyClassMap.entries())
+    .map(([sessionKey, val]) => {
+      const totalMarked = val.presentCount + val.absentCount;
+      return {
+        sessionKey,
+        weekNumber: val.weekNumber,
+        weekLabel: val.weekLabel,
+        date: val.date,
+        programName: val.programName,
+        source: val.source,
+        presentCount: val.presentCount,
+        absentCount: val.absentCount,
+        totalMarked,
+        attendanceRate: toRate(val.presentCount, totalMarked),
+      };
+    })
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        (a.weekNumber ?? 0) - (b.weekNumber ?? 0) ||
+        a.programName.localeCompare(b.programName)
+    );
+
+  const totalWeeklyPresent = weeklyClasses.reduce((sum, r) => sum + r.presentCount, 0);
+  const totalWeeklyAbsent = weeklyClasses.reduce((sum, r) => sum + r.absentCount, 0);
+  const totalWeeklyMarks = totalWeeklyPresent + totalWeeklyAbsent;
+  const peakWeeklyRow =
+    weeklyClasses.length > 0
+      ? weeklyClasses.reduce((best, curr) =>
+          curr.presentCount > best.presentCount ? curr : best
+        )
+      : null;
+  const weeklySummary = {
+    totalSessions: weeklyClasses.length,
+    totalPresentMarks: totalWeeklyPresent,
+    totalAbsentMarks: totalWeeklyAbsent,
+    averagePresentPerSession:
+      weeklyClasses.length > 0 ? roundOne(totalWeeklyPresent / weeklyClasses.length) : 0,
+    averageAttendanceRate: toRate(totalWeeklyPresent, totalWeeklyMarks),
+    peakSession: peakWeeklyRow
+      ? {
+          weekLabel: peakWeeklyRow.weekLabel,
+          date: peakWeeklyRow.date,
+          programName: peakWeeklyRow.programName,
+          presentCount: peakWeeklyRow.presentCount,
+        }
+      : null,
+  };
 
   const batchBreakdown = Array.from(batchStatsMap.entries())
     .map(([cohortType, stats]) => ({
@@ -1721,6 +1852,8 @@ export async function getAnnualStats(
       cohortBatchBreakdown,
       byStudentClassGrade,
       studentBreakdown,
+      weeklySummary,
+      weeklyClasses,
     },
     catalogAndInventory: {
       titlesAddedInPeriod,

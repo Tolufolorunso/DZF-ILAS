@@ -1,12 +1,12 @@
 # DZF-ILAS - Project Overview
 
-<!-- blueprint:source-hash 4d413118f1839cc06c99e2d7d798a6f3ec46af546ed96349f0a4ff82af0d813c -->
+<!-- blueprint:source-hash 8214243b09d97d1bba37d9366ddd14ab6a4bf6cc3ba34d0e02fce86dc2f151ae -->
 
 > Centralized internal staff workspace and REST API backend for the Dzuels Educational Foundation (DZF), managing academic library cataloging, patron identity, circulation, and academy engagement.
 
 ## Problem
 
-DZF operates an academic library and digital academy in Nigeria (2,300+ monographs, 670+ patrons, active loans, literacy cohorts, and reading competitions). DZF-ILAS provides a unified Next.js web workspace and REST API backend across Phases 1–22 covering cataloging, patron identity, circulation, gamification, Google Sheets sync, competitions, certificates, operational calendars, Kanban task governance, real-time SSE + Web Push, admin governance, the Borrowing Statistics Studio with PDF/PNG exports, cohort attendance + external API, laptop pairing, desktop-only workstation guard, and Phase 22 distinct books borrowed & student reading/summary points Top 10 analytics.
+DZF operates an academic library and digital academy in Nigeria (2,300+ monographs, 670+ patrons, active loans, literacy cohorts, and reading competitions). DZF-ILAS provides a unified Next.js web workspace and REST API backend across Phases 1-24 covering cataloging, patron identity, circulation, gamification, Google Sheets sync, competitions, certificates, operational calendars, Kanban task governance, real-time SSE + Web Push, admin governance, the Borrowing Statistics Studio with PDF/PNG exports, cohort attendance + external API, laptop pairing, desktop-only workstation guard, unique books borrowed & student reading points Top 10, admin-only annual & weekly literacy performance reports, and Admin-controlled zero-auth `/public/[page]` planning views.
 
 ## Users & Role Hierarchy
 
@@ -22,9 +22,10 @@ DZF operates an academic library and digital academy in Nigeria (2,300+ monograp
 ## Usage model
 
 - **Scale & Performance:** 670+ registered patrons, 2,300+ catalog items, daily attendance batches, and competition leaderboards.
-- **Reachability & Trust:** Authenticated staff platform (`/dashboard/*`) via JWT; public marketing/reading routes (`/`, `/transcomm`).
-- **SEO & Search Indexing:** Only `/transcomm` and `/transcomm/*` are indexed (`index, follow`); internal routes (`/dashboard/*`, `/auth/*`, `/api/*`, `/`) are `noindex, nofollow`.
-- **Workstation & Device Policy:** Mobile/tablet browser access to `/dashboard/*` and `/auth/*` is blocked by default (`allowMobileWebAccess: false`), toggled via `/dashboard/admin`. `/transcomm/*`, `/`, and `/api/*` remain open on all devices.
+- **Reachability & Trust:** Authenticated staff platform (`/dashboard/*`) via JWT; public marketing, knowledge, and Admin-controlled planning routes (`/`, `/transcomm`, `/public/[page]`). Public `/public/[page]` routes require no authentication and strip all PII (phone numbers, guardian contacts, emails, addresses, passwords, API keys, private task text).
+- **SEO & Search Indexing:** Only `/transcomm` and `/transcomm/*` are indexed (`index, follow`); `/public/*`, `/dashboard/*`, `/auth/*`, `/api/*`, and `/` are strictly `noindex, nofollow`.
+- **Workstation & Device Policy:** Mobile/tablet browser access to `/dashboard/*` and `/auth/*` is blocked by default (`allowMobileWebAccess: false`), toggled via `/dashboard/admin`. `/transcomm/*`, `/public/*`, `/`, and `/api/*` remain open on all devices.
+- **Public Page Governance:** Strictly `user.role === 'admin'` controls `/dashboard/annual-stats` and which `/public/[page]` pages, sections, and hidden-record flags (`isDeleted`, `isRemoved`, `active: false`, legacy cohorts) are visible.
 - **Dual-Mode API:** Next.js web frontend (`ils_token` cookie) + Android mobile app (`Authorization: Bearer <token>`).
 - **Hardware Integration:** USB/Bluetooth barcode scanners; 60mm x 40mm continuous thermal rolls on Xprinter XP-365B via isolated iframe print pipeline.
 - **Task Governance:** Deletion/archiving restricted strictly to original creator (`assignedBy.username`); assignees scoped to active lanes; 30-day TTL purge on archived tasks.
@@ -78,7 +79,10 @@ DZF operates an academic library and digital academy in Nigeria (2,300+ monograp
 44. **Cohort Laptop Pairing Engine** - 15-laptop roster allocation with strict 2-student capacity and partner badges.
 45. **Desktop Workstation Guard** - `allowMobileWebAccess` (default `false`), `/dashboard/admin` card, `/dashboard/*` & `/auth/*` guard, splash screen.
 46. **Unique Books & Student Reading Top 10** - `uniqueBooksBorrowed` KPI alongside `totalCheckouts` (+ exports), plus modular Top 10 Students panel under Borrowing Statistics ranking strictly by borrowing + summary points across Jan-Dec Calendar Year or selected period (isolated from `/dashboard/leaderboard`).
-47. **Annual & Up-to-Date Performance Stats** - Unified `/dashboard/annual-stats` studio and `GET /api/stats/annual` supporting calendar years (`2026`, `2025`, history) and cumulative Up-to-Date performance (`mode=uptodate`) across all 10 DZF-ILAS operational domains, with Summary vs Full views, CSV export, and A4 iframe Print/PDF leadership reports.
+47. **Annual & Up-to-Date Performance Stats** - Unified `/dashboard/annual-stats` studio (strictly `admin` only) and `GET /api/stats/annual` supporting calendar years and Up-to-Date performance across all domains, with Summary vs Full views, CSV export, and A4 PDF reports.
+48. **Weekly Literacy Breakdown & Annual Refinement** - Hide `Top 10 Attending Students (Literacy & Library)` on `/dashboard/annual-stats` and display structured weekly literacy class attendance (`Week #`, `Date`, `Cohort Batch / Session`, `Present`, `Absent`, `Total`, `%`).
+49. **PublicPageConfig, Admin Controls & 100% DB Stats** - `PublicPageConfig` schema (`stats`, `legacy-cohorts`, custom slugs), strictly `admin`-only studio in `/dashboard/admin`, and 25-collection aggregator exposing hidden/removed/deleted/legacy counts and PII-stripped operational rows.
+50. **Zero-Auth Public Planning Pages (`/public/[page]`)** - Middleware-exempt, mobile-open, `noindex, nofollow` `/public/stats`, `/public/legacy-cohorts` (`doherty-cohort-1`, `doherty-cohort-2`, `outOfClass`, `itdregistrations`), and Admin custom pages.
 
 ## Data model
 
@@ -91,7 +95,7 @@ DZF operates an academic library and digital academy in Nigeria (2,300+ monograp
 - `_id` (ObjectId), `barcode` (8-digit `YYYY####`, unique), `passportPhoto` (Cloudinary URL)
 - `firstname`, `surname`, `middlename`, `patronType` (`'student' | 'teacher' | 'staff' | 'guest'`), `gender` (`'male' | 'female'`), `phone?`
 - `studentSchoolInfo` ({ schoolName, currentClass, schoolAddress }), `parentInfo` ({ parentName, parentPhoneNumber (req), relationshipToPatron, parentEmail }), `employerInfo`
-- `points` (number), `active` (boolean), `createdAt` / `updatedAt`
+- `points` (number), `active` (boolean), `isDeleted` (boolean, soft-delete flag exposed only when Admin enables hidden records on `/public/*`), `createdAt` / `updatedAt`
 
 ### Cataloging (Monograph)
 - `_id` (ObjectId), `title` ({ mainTitle, subtitle }), `author` ({ mainAuthor, additionalAuthors }), `publicationInfo` ({ publisher, place, year })
@@ -119,6 +123,13 @@ DZF operates an academic library and digital academy in Nigeria (2,300+ monograp
 - **FoundationPreset:** `_id`, `category` (`'annual_event' | 'school' | 'cohort_track'`), `name`, `targetMonth?`, `description?`
 - **SystemSetting:** `_id` (`'default'`), `externalAttendanceApiKey?`, `externalAttendanceKeyRevokedAt?`, `attributedStaffName?`, `allowMobileWebAccess` (default: `false`)
 
+### PublicPageConfig (Public Transparency Governance)
+- `_id` (ObjectId), `slug` (unique lowercase kebab-case), `title`, `subtitle?`, `enabled` (boolean), `isBuiltIn` (boolean)
+- `defaultMode` (`'all_time' | 'year'`), `defaultYear?` (number), `allowVisitorPeriodSwitch` (boolean), `layoutMode` (`'summary' | 'full' | 'both'`)
+- `sections` (Record of enabled module toggles), `showAggregateStats` (boolean), `showIndividualRecords` (boolean)
+- `hiddenRecordFlags`: `{ includeDeletedPatrons, includeInactivePatrons, includeRemovedCohortStudents, includeInactiveCohortStudents, includeLegacyCohorts, includeRevokedCertificates, includeArchivedTasks, includeUndoneDailyActions, includeLegacyItdRegistrations }`
+- `updatedBy` (admin username), `createdAt` / `updatedAt`
+
 ## Tech Stack & Architecture
 
 - **Next.js 16 (App Router) + React 19 + TypeScript (strict):** SSR layouts, dynamic Route Handlers, strict contracts.
@@ -136,6 +147,7 @@ Not applicable. 100% internal non-profit platform for the Dzuels Educational Fou
 - **Core Routes:**
   - `/` - Public welcome board & live stats
   - `/transcomm` & `/transcomm/[slug]` - Public DRNICER leadership hub (search-indexed, mobile-accessible)
+  - `/public/[page]` (`/public/stats`, `/public/legacy-cohorts`, custom admin pages) - Zero-auth, `noindex`, mobile-accessible planning stats & PII-stripped hidden/legacy record views controlled strictly by `admin`
   - `/auth/login` & `/auth/register` - Staff sign-in & registration (desktop-guarded)
   - `/dashboard` - Dynamic counters, stats, upcoming milestones
   - `/dashboard/tasks` - Kanban board, instant chat, archive drawer, creator-only controls
@@ -144,7 +156,7 @@ Not applicable. 100% internal non-profit platform for the Dzuels Educational Fou
   - `/dashboard/circulations` - Desk Terminal, Loans, History, Holds, and **Borrowing Statistics Studio** (with Unique Books Borrowed KPI, Top 10 Reading/Summary Students panel, and PDF/PNG exports)
   - `/dashboard/attendance` - Barcode scanner ("Attendant") & 1-click Literacy attendance
   - `/dashboard/leaderboard` - Monthly activity leaderboard & podium
-  - `/dashboard/annual-stats` - Annual & Up-to-Date performance stats studio, Executive Summary & Full A4 PDF/CSV reports
+  - `/dashboard/annual-stats` - Admin-only annual & Up-to-Date performance stats studio, weekly literacy breakdown, Executive Summary & Full A4 PDF/CSV reports
   - `/dashboard/calendar` - Operational calendar matrix & agenda
   - `/dashboard/inventory` - Asset inventory logs
   - `/dashboard/cohorts` - Digital literacy cohorts, rosters, Google Sheets sync, laptop allocation

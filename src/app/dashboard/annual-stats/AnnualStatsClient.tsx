@@ -168,6 +168,7 @@ export default function AnnualStatsClient({ user, initialReport }: AnnualStatsCl
   const [loading, setLoading] = React.useState<boolean>(false);
   const [error, setError] = React.useState<string | null>(null);
   const [printOpen, setPrintOpen] = React.useState<boolean>(false);
+  const [weeklyProgramFilter, setWeeklyProgramFilter] = React.useState<string>('all');
   const [studentAttSearch, setStudentAttSearch] = React.useState<string>('');
   const [studentAttFilter, setStudentAttFilter] = React.useState<'all' | 'literacy' | 'library'>('all');
 
@@ -348,6 +349,29 @@ export default function AnnualStatsClient({ user, initialReport }: AnnualStatsCl
 
     lines.push('');
     lines.push(
+      ['Week', 'Date', 'Program / Cohort Batch', 'Source', 'Present', 'Absent', 'Total Marked', 'Attendance Rate (%)']
+        .map(escapeCsvCell)
+        .join(',')
+    );
+    for (const wk of report.attendance.weeklyClasses) {
+      lines.push(
+        [
+          wk.weekLabel,
+          wk.date,
+          wk.programName,
+          wk.source,
+          wk.presentCount,
+          wk.absentCount,
+          wk.totalMarked,
+          wk.attendanceRate,
+        ]
+          .map(escapeCsvCell)
+          .join(',')
+      );
+    }
+
+    lines.push('');
+    lines.push(
       ['Barcode', 'Student Name', 'Patron Type', 'Class/Grade', 'School', 'Literacy Classes', 'Cohort Present', 'Cohort Absent', 'Cohort Rate (%)', 'Library Visits', 'Other Sessions', 'Total Attended', 'Points', 'Programs']
         .map(escapeCsvCell)
         .join(',')
@@ -416,6 +440,13 @@ export default function AnnualStatsClient({ user, initialReport }: AnnualStatsCl
   ];
 
   const searchLower = studentAttSearch.trim().toLowerCase();
+  const weeklyPrograms = Array.from(
+    new Set(report.attendance.weeklyClasses.map((w) => w.programName))
+  ).sort();
+  const filteredWeeklyClasses =
+    weeklyProgramFilter === 'all'
+      ? report.attendance.weeklyClasses
+      : report.attendance.weeklyClasses.filter((w) => w.programName === weeklyProgramFilter);
   const filteredStudentAttendance = report.attendance.studentBreakdown.filter((stu) => {
     if (studentAttFilter === 'literacy' && stu.literacyCheckIns + stu.cohortPresentMarks + stu.cohortAbsentMarks === 0) {
       return false;
@@ -1011,46 +1042,86 @@ export default function AnnualStatsClient({ user, initialReport }: AnnualStatsCl
             </Grid>
 
             <Grid size={{ xs: 12, md: 6 }}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: dzfColors.navy[900], mb: 1 }}>
-                Top 10 Attending Students (Literacy & Library)
-              </Typography>
-              {report.attendance.studentBreakdown.length === 0 ? (
+              <Box
+                sx={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 1,
+                  mb: 1,
+                }}
+              >
+                <Typography variant="subtitle2" sx={{ fontWeight: 700, color: dzfColors.navy[900] }}>
+                  Weekly Literacy Class Breakdown
+                </Typography>
+                {weeklyPrograms.length > 1 && (
+                  <TextField
+                    select
+                    size="small"
+                    value={weeklyProgramFilter}
+                    onChange={(e) => setWeeklyProgramFilter(e.target.value)}
+                    sx={{ minWidth: 160 }}
+                  >
+                    <MenuItem value="all">All Programs ({report.attendance.weeklyClasses.length} wks)</MenuItem>
+                    {weeklyPrograms.map((prog) => (
+                      <MenuItem key={prog} value={prog}>
+                        {prog}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                )}
+              </Box>
+
+              {report.attendance.weeklySummary.totalSessions > 0 && (
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mb: 1.25 }}>
+                  <Chip
+                    size="small"
+                    label={`${report.attendance.weeklySummary.totalSessions} weekly sessions`}
+                    sx={{ fontWeight: 600 }}
+                  />
+                  <Chip
+                    size="small"
+                    label={`Avg ${report.attendance.weeklySummary.averagePresentPerSession} present / week`}
+                    sx={{ fontWeight: 600 }}
+                  />
+                  <Chip
+                    size="small"
+                    label={`Weekly Rate: ${report.attendance.weeklySummary.averageAttendanceRate}%`}
+                    sx={{ fontWeight: 700, backgroundColor: dzfColors.gold[100], color: dzfColors.navy[900] }}
+                  />
+                </Box>
+              )}
+
+              {filteredWeeklyClasses.length === 0 ? (
                 <Typography variant="body2" sx={{ color: dzfColors.surfaces.textMuted }}>
-                  No individual student attendance sessions recorded in this period.
+                  No weekly literacy class sessions recorded in this period.
                 </Typography>
               ) : (
-                <TableContainer>
-                  <Table size="small">
+                <TableContainer sx={{ maxHeight: 360 }}>
+                  <Table size="small" stickyHeader>
                     <TableHead>
                       <TableRow>
-                        <TableCell sx={{ fontWeight: 700 }}>#</TableCell>
-                        <TableCell sx={{ fontWeight: 700 }}>Student</TableCell>
-                        <TableCell sx={{ fontWeight: 700 }}>Grade</TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 700 }}>Literacy</TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 700 }}>Cohort</TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 700 }}>Total</TableCell>
+                        <TableCell sx={{ fontWeight: 700 }}>Week</TableCell>
+                        <TableCell sx={{ fontWeight: 700 }}>Date</TableCell>
+                        <TableCell sx={{ fontWeight: 700 }}>Program / Cohort</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>Present</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>Absent</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>Rate</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {report.attendance.studentBreakdown.slice(0, 10).map((stu, idx) => (
-                        <TableRow key={`${stu.patronBarcode}-${idx}`} hover>
-                          <TableCell sx={{ fontWeight: 700 }}>{idx + 1}</TableCell>
-                          <TableCell>
-                            <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                              {stu.fullName}
-                            </Typography>
-                            <Typography variant="caption" sx={{ color: dzfColors.surfaces.textMuted }}>
-                              {stu.patronBarcode}
-                            </Typography>
+                      {filteredWeeklyClasses.map((wk) => (
+                        <TableRow key={wk.sessionKey} hover>
+                          <TableCell sx={{ fontWeight: 700 }}>{wk.weekLabel}</TableCell>
+                          <TableCell>{wk.date}</TableCell>
+                          <TableCell sx={{ fontWeight: 600 }}>{wk.programName}</TableCell>
+                          <TableCell align="right" sx={{ color: dzfColors.status.success.text, fontWeight: 700 }}>
+                            {wk.presentCount}
                           </TableCell>
-                          <TableCell>{stu.classGrade}</TableCell>
-                          <TableCell align="right">{stu.literacyCheckIns}</TableCell>
+                          <TableCell align="right">{wk.absentCount}</TableCell>
                           <TableCell align="right">
-                            {stu.cohortPresentMarks}
-                            {stu.cohortAbsentMarks > 0 ? `/${stu.cohortPresentMarks + stu.cohortAbsentMarks}` : ''}
-                          </TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 700 }}>
-                            {stu.totalAttended}
+                            <Chip size="small" label={`${wk.attendanceRate}%`} sx={{ fontWeight: 700 }} />
                           </TableCell>
                         </TableRow>
                       ))}

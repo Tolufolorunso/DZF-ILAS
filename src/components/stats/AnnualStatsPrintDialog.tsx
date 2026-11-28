@@ -310,23 +310,41 @@ export function AnnualStatsPrintDialog({
           `
           )
           .join('');
-        const studentLimit = isFull ? 100 : 10;
-        const studentRows = report.attendance.studentBreakdown
-          .slice(0, studentLimit)
+        const weeklyLimit = isFull ? 120 : 18;
+        const weeklyRows = report.attendance.weeklyClasses
+          .slice(-weeklyLimit)
           .map(
-            (stu, idx) => `
+            (wk) => `
             <tr>
-              <td>${idx + 1}</td>
-              <td><strong>${escapeHtml(stu.fullName)}</strong><br/><span style="color:#64748b;font-size:9px;">${escapeHtml(stu.patronBarcode)}</span></td>
-              <td>${escapeHtml(stu.classGrade)}${stu.schoolName ? `<br/><span style="color:#64748b;font-size:9px;">${escapeHtml(stu.schoolName)}</span>` : ''}</td>
-              <td class="num">${fmtNum(stu.literacyCheckIns)}</td>
-              <td class="num">${fmtNum(stu.cohortPresentMarks)} / ${fmtNum(stu.cohortPresentMarks + stu.cohortAbsentMarks)} (${stu.cohortAttendanceRate}%)</td>
-              <td class="num">${fmtNum(stu.libraryVisits)}</td>
-              <td class="num"><strong>${fmtNum(stu.totalAttended)}</strong></td>
+              <td><strong>${escapeHtml(wk.weekLabel)}</strong></td>
+              <td>${escapeHtml(wk.date)}</td>
+              <td>${escapeHtml(wk.programName)}</td>
+              <td class="num">${fmtNum(wk.presentCount)}</td>
+              <td class="num">${fmtNum(wk.absentCount)}</td>
+              <td class="num">${fmtNum(wk.totalMarked)}</td>
+              <td class="num"><strong>${wk.attendanceRate}%</strong></td>
             </tr>
           `
           )
           .join('');
+        const studentRows = isFull
+          ? report.attendance.studentBreakdown
+              .slice(0, 100)
+              .map(
+                (stu, idx) => `
+                <tr>
+                  <td>${idx + 1}</td>
+                  <td><strong>${escapeHtml(stu.fullName)}</strong><br/><span style="color:#64748b;font-size:9px;">${escapeHtml(stu.patronBarcode)}</span></td>
+                  <td>${escapeHtml(stu.classGrade)}${stu.schoolName ? `<br/><span style="color:#64748b;font-size:9px;">${escapeHtml(stu.schoolName)}</span>` : ''}</td>
+                  <td class="num">${fmtNum(stu.literacyCheckIns)}</td>
+                  <td class="num">${fmtNum(stu.cohortPresentMarks)} / ${fmtNum(stu.cohortPresentMarks + stu.cohortAbsentMarks)} (${stu.cohortAttendanceRate}%)</td>
+                  <td class="num">${fmtNum(stu.libraryVisits)}</td>
+                  <td class="num"><strong>${fmtNum(stu.totalAttended)}</strong></td>
+                </tr>
+              `
+              )
+              .join('')
+          : '';
 
         const hasAttendanceActivity =
           report.attendance.totalCheckIns > 0 ||
@@ -367,10 +385,16 @@ export function AnnualStatsPrintDialog({
                   : ''
               }
               ${
+                weeklyRows
+                  ? `<p class="sub-line" style="margin-top:8px;"><strong>Weekly Literacy Class Schedule (${fmtNum(report.attendance.weeklySummary.totalSessions)} sessions | Avg ${report.attendance.weeklySummary.averagePresentPerSession} present / week | Weekly Rate: ${report.attendance.weeklySummary.averageAttendanceRate}%):</strong></p>
+                     <table><thead><tr><th>Week</th><th>Date</th><th>Program / Cohort</th><th class="num">Present</th><th class="num">Absent</th><th class="num">Total</th><th class="num">Rate</th></tr></thead><tbody>${weeklyRows}</tbody></table>`
+                  : `<p class="empty-note">No weekly literacy class sessions recorded in this period.</p>`
+              }
+              ${
                 studentRows
-                  ? `<p class="sub-line" style="margin-top:8px;"><strong>${isFull ? `Student Attendance Ledger (Top ${Math.min(100, report.attendance.studentBreakdown.length)} of ${fmtNum(lit.totalUniqueAttendingPatrons)})` : 'Top 10 Attending Students (Literacy & Academy)'}:</strong></p>
+                  ? `<p class="sub-line" style="margin-top:8px;"><strong>Student Attendance Breakdown (Top ${Math.min(100, report.attendance.studentBreakdown.length)} of ${fmtNum(lit.totalUniqueAttendingPatrons)}):</strong></p>
                      <table><thead><tr><th>#</th><th>Student Name & Barcode</th><th>Class & School</th><th class="num">Literacy</th><th class="num">Cohort Present/Marked</th><th class="num">Library</th><th class="num">Total</th></tr></thead><tbody>${studentRows}</tbody></table>`
-                  : `<p class="empty-note">No individual student attendance sessions recorded in this period.</p>`
+                  : ''
               }
             </div>
           `);

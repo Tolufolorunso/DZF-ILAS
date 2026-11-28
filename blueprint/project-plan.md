@@ -429,17 +429,46 @@ DZF-ILAS is a ground-up rewrite delivering:
     - `summaryPoints` sums `pointsAwarded || points` from `BookSummary` records with `status: 'approved'` whose `reviewDate || reviewedAt || submissionDate` falls within the target range.
   - **Time Horizon Controls:** Supports both a dedicated **Calendar Year (Jan 1 - Dec 31)** selector (defaulting to current year, allowing historical years) and **Selected Period** mode synced with the Borrowing Statistics horizon.
 
-### Phase 23: Annual & Up-to-Date Institutional Performance Statistics (New)
+### Phase 23: Annual & Up-to-Date Institutional Performance Statistics (Updated)
 
-- **Annual & Up-to-Date Institutional Statistics Studio (`/dashboard/annual-stats`):**
+- **Annual & Up-to-Date Institutional Statistics Studio (`/dashboard/annual-stats` - Strictly `admin` Only):**
+  - **Strict RBAC Boundary:** Sidebar link (`SYSTEM` section), SSR page route (`/dashboard/annual-stats`), and `GET /api/stats/annual` are strictly restricted to `user.role === 'admin'`.
   - **Dual Period Engine:** Switch seamlessly between any active calendar year (e.g., `2026`, `2025`, historical years) and live **Up-to-Date (Cumulative & YTD Performance)** snapshots stamped with the exact server cut-off timestamp and comparative prior-period deltas.
-  - **All-Domain Institutional Rollups:** Aggregates raw database truth across Patrons, Literacy Class & Facility Attendance (`classType`, `className`, `Cohort.attendance`), Library Catalog & Inventory, Book Circulation (`uniqueBooksBorrowed`, return timeliness, holds), Book Summaries, Top 10 Reading Students, Cohorts & Certificates, Competitions, TransComm Knowledge Hub, Operational Calendar Events, and Staff Operations (Tasks & Requisitions).
-  - **Performance Rates & Leadership Scorecards:** Computes actionable rates including On-Time Return Rate, Collection Turnover Rate, Summary Approval Rate, Cohort Retention & Certification Rate, Competition Verification Rate, Task Completion Rate, and Requisition Fulfillment Rate.
-  - **Boss-Ready Executive Summary vs. Full Report & Print Pipeline:** Interactive on-screen switcher and isolated-iframe A4 Print/PDF dialog supporting **Executive Summary Report** (concise 1-2 page leadership brief) and **Full Comprehensive Report** (all monthly trends, breakdowns, and tables) with section filters and CSV export.
+  - **All-Domain Institutional Rollups & Weekly Literacy Class View:** Aggregates raw database truth across Patrons, Weekly Literacy Classes & Cohort Attendance (`Week #`, `Session Date`, `Program / Cohort Batch`, `Present`, `Absent`, `Total Marked`, `Attendance %` across `Cohort.attendance` and `Attendance`), Library Catalog & Inventory, Book Circulation (`uniqueBooksBorrowed`, return timeliness, holds), Book Summaries, Top 10 Reading Students (Loans + Summaries), Cohorts & Certificates, Competitions, TransComm Knowledge Hub, Operational Calendar Events, and Staff Operations. Hides `Top 10 Attending Students (Literacy & Library)` in favor of the weekly literacy class structure.
+  - **Boss-Ready Executive Summary vs. Full Report & Print Pipeline:** Interactive on-screen switcher and isolated-iframe A4 Print/PDF dialog supporting **Executive Summary Report** and **Full Comprehensive Report** with section filters and CSV export.
+
+### Phase 24: Admin-Controlled Zero-Auth Public Planning & Transparency Pages (`/public/[page]`) (New)
+
+- **Design Rationale & Problem Solved:**
+  - Operational staff views filter out soft-deleted patrons (`isDeleted: true`), inactive out-of-school records (`active: false`), removed cohort learners (`isRemoved: true`), revoked certificates (`isRevoked: true`), undone daily actions (`isUndone: true`), archived tasks (`status: 'archived'`), and unregistered legacy cohort batches (`doherty-cohort-1`, `doherty-cohort-2`, `outOfClass`, `itdregistrations`).
+  - For institutional planning, audits, and leadership review, the Foundation needs **100% visibility across the entire database** surfaced on clean, shareable, **zero-authentication** routes under `src/app/public/[page]`, while keeping **strict `admin`-only control** over what each page shows and **hard PII stripping** on unauthenticated views.
+- **Routing, Security, Mobile & SEO Rules:**
+  - **App Router Namespace:** Hosted under `src/app/public/` (`/public/[page]`), coexisting cleanly with root `./public/` static assets (verified no conflicting paths under `./public/`).
+  - **Zero Authentication (`PUBLIC_PATHS`):** `/public` and `/api/public/pages` are whitelisted in `src/middleware.ts` (`PUBLIC_PATHS`) so visitors open links directly without signing in.
+  - **Mobile & Desktop Open:** Placed outside `/dashboard/*` and exempt from `DesktopWorkstationGuard`, ensuring leadership can open links seamlessly on phones, tablets, or desktops.
+  - **No Search Engine Indexing:** `src/app/robots.ts` continues allowing only `/transcomm` and `/transcomm/`, and `src/app/public/layout.tsx` enforces `robots: { index: false, follow: false }` so Google never indexes `/public/*`.
+- **Built-in & Custom Public Pages:**
+  - **Flagship `/public/stats`:** 100% whole-app statistics & breakdown studio across all 25 MongoDB collections (Patrons, Catalog, Circulation + `Cataloging` history, Attendance, Weekly Literacy Classes, Cohort Academy, Legacy Cohorts, Certificates, Competitions, Book Summaries, Events, Tasks, Requisitions, Inventory, TransComm, DailyActions, AuditLogs, Staff Users), supporting live cumulative and year views as configured by Admin.
+  - **Dedicated `/public/legacy-cohorts`:** Dedicated page showcasing historical & unregistered cohort batches (`doherty-cohort-1`, `doherty-cohort-2`, `outOfClass`, plus legacy `itdregistrations`), weekly literacy schedule history (`Week 1` onward with dates, present/absent counts), and removed (`isRemoved: true`) / inactive cohort student statuses.
+  - **Custom Named Pages (`/public/[slug]`):** Admin can create, edit, enable/disable, or delete arbitrary slug pages (e.g., `/public/board-2026`, `/public/planning`, `/public/hidden-audit`) tailored to different recipients or planning meetings.
+- **Admin Governance Studio in `/dashboard/admin` (Strictly `user.role === 'admin'`):**
+  - Only `admin` can create, edit, enable/disable, or configure public pages inside `/dashboard/admin`. Hidden from `asst_admin`, `ima`, `country_manager`, and general staff.
+  - **Per-Page Controls:**
+    - Identity & Publishing: `slug`, `title`, `subtitle`, `enabled` (`true`/`false`), `defaultMode` (`all_time` | `year`), `defaultYear`, `allowVisitorPeriodSwitch`, `layoutMode` (`summary` | `full` | `visitor_choice`).
+    - Domain Section Checkboxes: toggle individual modules (Executive KPIs, Patrons, Hidden/Deleted Patrons, Cohort Students & `isRemoved` Roster, Legacy Cohort Batches & `itdregistrations`, Weekly Literacy Schedule, Catalog & Inventory, Circulation & Top Books, Reading Top 10 & Summaries, Certificates, Competitions, TransComm & Events, Staff Governance/DailyActions/Audit Counts).
+    - Hidden Record Flags: independent toggles for `includeDeletedPatrons`, `includeInactivePatrons`, `includeRemovedCohortStudents`, `includeInactiveCohortStudents`, `includeLegacyCohorts`, `includeRevokedCertificates`, `includeArchivedTasks`, `includeUndoneDailyActions`, and `includeLegacyItdRegistrations`.
+    - Display Granularity Switches: per-page toggles for `showAggregateStats` (counts, rates, breakdowns) and `showIndividualRecords` (searchable non-PII record inspection tables, e.g., listing `isRemoved: true` cohort students or `isDeleted: true` patrons).
+- **Hard Privacy & PII Redaction Invariant (Non-Negotiable):**
+  - Because `/public/[page]` requires no authentication, server queries and API payloads **MUST strip all private/contact fields** even when `showIndividualRecords` and `100%` hidden toggles are enabled.
+  - **Strictly excluded fields:** passwords/hashes, personal phone numbers (`Patron.phoneNumber`, `User.phone`), parent/guardian names/phones/emails/addresses (`Patron.parentInfo`), employer/home street addresses, staff birthdates, API keys (`SystemSetting`), and private task titles/comments (`Task.isPrivate: true`).
+  - **Permitted operational fields for row tables:** full name (`firstname`, `surname`), barcode, patron type, school name, normalized class/grade, status flags (`active`, `isDeleted`, `isRemoved`, `receivedCertificate`, `assignedLaptop`), attendance tallies/dates, loan tallies, and cohort batch names.
+- **Confirmed Exclusions / Non-Goals:**
+  - No public mutation/editing or login bypasses into `/dashboard/*` from `/public/*`.
+  - No automatic Google indexing of `/public/*`.
 
 ## 4. Data - What are we storing?
 
-All 15 core production entities plus Phase 5 model extensions:
+All 15 core production entities plus Phase 5 and Phase 24 model extensions:
 1. `User` (Staff accounts, hashed passwords, roles: admin, asst_admin, librarian, ict, cohort_lead, transcomm_author)
 2. `Patron` (Barcode ID, passport photo URL, full name, patron type: student/teacher/staff/guest, class/grade, status, points, parentGuardian: { name, phone, relationship, address }, schoolInfo: { schoolName, classGrade })
 3. `Cataloging` (Accession numbers, titles, authors, Dewey Decimal class, ISBN, total/available copies, shelf location)
@@ -447,7 +476,7 @@ All 15 core production entities plus Phase 5 model extensions:
 5. `Inventory` (Physical condition records, copy acquisition records, barcode labels)
 6. `BookSummary` (PatronId, bookId, summaryText, keyLearnings, status, pointsAwarded)
 7. `Attendance` (PatronId, patronBarcode, date, sessionType, cohortId, scanTimestamp)
-8. `Cohort` & `CohortGroup` (Batch code, program title, startDate, endDate, student roster, assignedLaptop (1-15), active state)
+8. `Cohort` & `CohortGroup` (Batch code, program title, startDate, endDate, student roster, assignedLaptop (1-15), active state, isRemoved)
 9. `Competition` (Title, date, grade categories, rounds, criteria weights, patron scores, rankings)
 10. `MonthlyActivity` (PatronId, monthYear, summaryPoints, attendancePoints, competitionPoints, circulationPoints, totalScore, rank)
 11. `TranscommArticle` (Title, slug, content, excerpt, author, DRNICER value category, publishedAt)
@@ -455,22 +484,24 @@ All 15 core production entities plus Phase 5 model extensions:
 13. `Task` (Staff operational tasks: priority, dueDate, assignedBy, assignedTo, targetGroup, status: `todo` | `inProgress` | `completed` | `archived`, isPrivate: boolean, archivedAt?: Date, inProgressAt?: Date, lastTodoRemindedAt?: Date, lastInProgressRemindedAt?: Date, comments: Array<{ commenter: { name: string, username: string }, commentDate: Date, commentText: string }>, likes)
 14. `Event` (Calendar events, library workshops, target audience)
 15. `SystemSetting` & `AuditLog` (Singleton governance settings including externalAttendanceApiKey, attributedStaffName, allowMobileWebAccess, & tamper-evident audit ledger)
+16. `PublicPageConfig` (Admin-managed configuration for `/public/[page]`: `slug` (unique lowercase kebab-case), `title`, `subtitle?`, `enabled` (boolean), `isBuiltIn` (boolean), `defaultMode` (`'all_time' | 'year'`), `defaultYear?`, `allowVisitorPeriodSwitch` (boolean), `layoutMode` (`'summary' | 'full' | 'both'`), `sections` (Record of enabled section booleans), `hiddenRecordFlags` ({ `includeDeletedPatrons`, `includeInactivePatrons`, `includeRemovedCohortStudents`, `includeInactiveCohortStudents`, `includeLegacyCohorts`, `includeRevokedCertificates`, `includeArchivedTasks`, `includeUndoneDailyActions`, `includeLegacyItdRegistrations` }), `showAggregateStats` (boolean), `showIndividualRecords` (boolean), `updatedBy`, `createdAt`, `updatedAt`)
 
 ## 5. Tech Stack & Architecture
 
 - **Web Framework:** Next.js 16 (App Router), React 19, TypeScript (strict mode)
-- **Routing Strategy:** Public marketing/reading routes (`/`, `/transcomm`, `/transcomm/[slug]`, `/auth/login`) + Authenticated Staff Workspace (`/dashboard/*`)
+- **Routing Strategy:** Public routes (`/`, `/transcomm`, `/transcomm/[slug]`, `/public/[page]`, `/auth/login`) + Authenticated Staff Workspace (`/dashboard/*`)
 - **Loading State:** Next.js `loading.tsx` route skeletons using Material UI Skeleton components with brand shimmer
-- **API Architecture:** RESTful Next.js Route Handlers (`src/app/api/...`) with standardized JSON envelopes
-- **Auth Strategy:** Dual authentication: HTTP-only cookies (`ils_token`) for browser + `Authorization: Bearer <token>` for Android
+- **API Architecture:** RESTful Next.js Route Handlers (`src/app/api/...`) with standardized JSON envelopes and strict PII projections on public routes
+- **Auth Strategy:** Dual authentication: HTTP-only cookies (`ils_token`) for browser + `Authorization: Bearer <token>` for Android (`PUBLIC_PATHS` exempts `/public/*` and public data feeds)
 - **UI & Styling:** Material UI (`@mui/material`), `@emotion/react`, `@emotion/styled`
 - **Design Tokens:** DZF Semantic Palette (`#6f1111` Maroon, `#17324d` Navy, `#cca349` Gold)
-- **Database:** MongoDB via Mongoose (with cached connection pooling and indexes)
+- **Database:** MongoDB via Mongoose (with cached connection pooling, indexes, and raw reads across all 25 collections including legacy `itdregistrations`)
 
 ## 6. UI/UX Direction
 
 - **Homepage (`/`):** Full-width header and footer bands; main body canvas constrained to `max-width: 1200px`.
 - **Skeleton Loaders:** Content skeletons matching exact card, table, and list geometries during asynchronous navigation.
-- **Navigation:** Midnight Navy (`#0b1d2e`) sidebar, "Attendant" attendance navigation link, active item Gold indicators.
-- **Patron Thumbnails:** 40px circular and rounded avatars displaying passport photos with initials fallback in table views.
-- **Zero Mock Policy:** All metrics, tables, and lists query active production collections.
+- **Navigation:** Midnight Navy (`#0b1d2e`) sidebar, "Attendant" attendance navigation link, active item Gold indicators; `/dashboard/annual-stats` and Public Pages controls restricted strictly to `admin`.
+- **Public Planning Pages (`/public/[page]`):** Clean branded academic layout without staff sidebar, responsive across desktop and mobile, printable A4 report support, explicit data cut-off timestamp, and configurable summary cards + PII-safe detail tables.
+- **Patron Thumbnails:** 40px circular and rounded avatars displaying passport photos with initials fallback in authenticated table views.
+- **Zero Mock Policy:** All metrics, tables, and lists query active and legacy production collections directly.
