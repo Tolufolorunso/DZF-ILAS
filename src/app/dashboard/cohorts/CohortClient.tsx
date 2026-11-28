@@ -45,9 +45,11 @@ import {
   BarcodeIcon,
   KeyIcon,
   LaptopIcon,
+  PrinterIcon,
 } from '@/components/ui/DZFIcons';
 import { CohortAttendanceStudioModal } from '@/components/cohorts/CohortAttendanceStudioModal';
 import { CohortApiKeyInfoModal } from '@/components/cohorts/CohortApiKeyInfoModal';
+import { CohortStatsPrintDialog } from '@/components/cohorts/CohortStatsPrintDialog';
 
 export interface PatronSearchResult {
   _id: string;
@@ -115,6 +117,7 @@ export default function CohortClient({
   const [attendanceModalOpen, setAttendanceModalOpen] = React.useState<boolean>(false);
   const [attendanceStudioOpen, setAttendanceStudioOpen] = React.useState<boolean>(false);
   const [apiKeyInfoOpen, setApiKeyInfoOpen] = React.useState<boolean>(false);
+  const [statsPrintDialogOpen, setStatsPrintDialogOpen] = React.useState<boolean>(false);
   const [selectedStudentForAttendance, setSelectedStudentForAttendance] = React.useState<EnrichedStudent | null>(null);
 
   // Enroll form state
@@ -539,8 +542,27 @@ export default function CohortClient({
               </Typography>
             </Box>
 
-            {/* Google Sheets Sync Action Buttons */}
+            {/* Header Action Buttons */}
             <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+              <Button
+                variant="outlined"
+                size="small"
+                onClick={() => setStatsPrintDialogOpen(true)}
+                startIcon={<PrinterIcon size={16} />}
+                sx={{
+                  borderColor: '#6f1111',
+                  color: '#6f1111',
+                  fontWeight: 700,
+                  textTransform: 'none',
+                  backgroundColor: 'rgba(255, 255, 255, 0.85)',
+                  '&:hover': {
+                    borderColor: '#4a0909',
+                    backgroundColor: 'rgba(111, 17, 17, 0.06)',
+                  },
+                }}
+              >
+                Cohort Stats &amp; Print
+              </Button>
               {isAdminOrLead && (
                 <>
                   <Button
@@ -683,9 +705,21 @@ export default function CohortClient({
                 }}
               />
             </Box>
-            <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600 }}>
-              Cumulative student totals &amp; graduation metrics across every academy batch
-            </Typography>
+            <Button
+              size="small"
+              variant="text"
+              onClick={() => setStatsPrintDialogOpen(true)}
+              startIcon={<PrinterIcon size={15} />}
+              sx={{
+                color: '#6f1111',
+                fontWeight: 700,
+                textTransform: 'none',
+                fontSize: '0.78rem',
+                '&:hover': { backgroundColor: 'rgba(111, 17, 17, 0.06)' },
+              }}
+            >
+              Open Full Report &amp; Print
+            </Button>
           </Box>
 
           <Box
@@ -1855,6 +1889,15 @@ export default function CohortClient({
           onClose={() => setApiKeyInfoOpen(false)}
           cohortType={selectedCohortType}
           isAdmin={user.role === 'admin'}
+        />
+
+        {/* Modal: All Cohorts Statistics & Student Totals Print Dialog */}
+        <CohortStatsPrintDialog
+          open={statsPrintDialogOpen}
+          onClose={() => setStatsPrintDialogOpen(false)}
+          cohorts={cohorts}
+          overallStats={overallStats}
+          preparedBy={user.name || user.username || 'Library Staff'}
         />
       </Box>
     </AppShell>
