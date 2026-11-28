@@ -1,6 +1,6 @@
 # DZF-ILAS - Project Overview
 
-<!-- blueprint:source-hash 8214243b09d97d1bba37d9366ddd14ab6a4bf6cc3ba34d0e02fce86dc2f151ae -->
+<!-- blueprint:source-hash 8a5c7beeeaa5313b1119969277dc3970aeec71f76e36b52741d6e3595d5f62c6 -->
 
 > Centralized internal staff workspace and REST API backend for the Dzuels Educational Foundation (DZF), managing academic library cataloging, patron identity, circulation, and academy engagement.
 

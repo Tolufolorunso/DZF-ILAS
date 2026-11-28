@@ -99,7 +99,7 @@ export async function getTopReadingStudents(
       Cataloging.find({
         'patronsCheckedOutHistory.returnedAt': { $gte: fromDate, $lte: toDate },
       })
-        .select('_id barcode title patronsCheckedOutHistory')
+        .select('_id barcode title patronsCheckedOutHistory.checkedOutBy patronsCheckedOutHistory.barcode patronsCheckedOutHistory.checkedOutAt patronsCheckedOutHistory.dueDate patronsCheckedOutHistory.returnedAt')
         .lean(),
       BookSummary.find({
         status: 'approved',
@@ -281,7 +281,7 @@ export async function getTopReadingStudents(
     $or: orConditions,
     isDeleted: { $ne: true },
   })
-    .select('_id firstname surname middlename barcode patronType studentSchoolInfo')
+    .select('_id firstname surname middlename barcode patronType studentSchoolInfo.schoolName studentSchoolInfo.currentClass')
     .lean<IPatronDocument[]>();
 
   const patronById = new Map<string, IPatronDocument>();

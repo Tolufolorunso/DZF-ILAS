@@ -48,6 +48,7 @@ import {
   AdminGovernanceStudio,
   AttendanceApiKeyGovernanceCard,
   MobileWebAccessGovernanceCard,
+  PublicPagesGovernanceCard,
 } from '@/components/admin';
 import type { KanbanStatus } from '@/components/admin/TaskKanbanBoard';
 import type { TaskUpdatePayload } from '@/components/admin/TaskEditDialog';
@@ -426,6 +427,7 @@ export default function AdminControlCenterClient({
             <Tab label="System Audit Ledger" />
             <Tab label="Staff Accounts & Activation" />
             <Tab label="Governance, Backups & Broadcast" />
+            {user.role === 'admin' && <Tab label="Public Pages Control" />}
           </Tabs>
         </Box>
 
@@ -820,6 +822,13 @@ export default function AdminControlCenterClient({
         {tabIndex === 7 && (
           <Box>
             <AdminGovernanceStudio />
+          </Box>
+        )}
+
+        {/* TAB 8: Public Pages Control (Admin Only) */}
+        {tabIndex === 8 && user.role === 'admin' && (
+          <Box>
+            <PublicPagesGovernanceCard />
           </Box>
         )}
 
