@@ -625,68 +625,84 @@ function toPublicSafeConfig(config: PublicPageConfigDTO): PublicPagePublicConfig
   return publicConfig;
 }
 
+let defaultPagesSeedPromise: Promise<void> | null = null;
+
 export async function ensureDefaultPublicPages(): Promise<void> {
-  await connectDB();
-  const currentYear = new Date().getFullYear();
+  if (!defaultPagesSeedPromise) {
+    defaultPagesSeedPromise = (async () => {
+      await connectDB();
+      const currentYear = new Date().getFullYear();
 
-  const existingStats = await PublicPageConfig.findOne({ slug: 'stats' }).select('_id').lean();
-  if (!existingStats) {
-    await PublicPageConfig.create({
-      slug: 'stats',
-      title: 'DZF Foundation Complete Overview & Planning Stats',
-      subtitle:
-        '100% database visibility across all operational, historical, and hidden records for leadership planning',
-      enabled: true,
-      isBuiltIn: true,
-      defaultMode: 'all_time',
-      defaultYear: currentYear,
-      allowVisitorPeriodSwitch: true,
-      layoutMode: 'both',
-      sections: { ...DEFAULT_SECTIONS },
-      hiddenRecordFlags: { ...DEFAULT_HIDDEN_FLAGS },
-      showAggregateStats: true,
-      showIndividualRecords: true,
-      updatedBy: 'system',
+      await Promise.all([
+        PublicPageConfig.updateOne(
+          { slug: 'stats' },
+          {
+            $setOnInsert: {
+              slug: 'stats',
+              title: 'DZF Foundation Complete Overview & Planning Stats',
+              subtitle:
+                '100% database visibility across all operational, historical, and hidden records for leadership planning',
+              enabled: true,
+              isBuiltIn: true,
+              defaultMode: 'all_time',
+              defaultYear: currentYear,
+              allowVisitorPeriodSwitch: true,
+              layoutMode: 'both',
+              sections: { ...DEFAULT_SECTIONS },
+              hiddenRecordFlags: { ...DEFAULT_HIDDEN_FLAGS },
+              showAggregateStats: true,
+              showIndividualRecords: true,
+              updatedBy: 'system',
+            },
+          },
+          { upsert: true }
+        ),
+        PublicPageConfig.updateOne(
+          { slug: 'legacy-cohorts' },
+          {
+            $setOnInsert: {
+              slug: 'legacy-cohorts',
+              title: 'Legacy Cohort Batches & Historical Literacy Archive',
+              subtitle:
+                'Complete record of unregistered legacy cohort batches (doherty-cohort-1, doherty-cohort-2, outOfClass), removed learners, and weekly attendance history',
+              enabled: true,
+              isBuiltIn: true,
+              defaultMode: 'all_time',
+              defaultYear: currentYear,
+              allowVisitorPeriodSwitch: true,
+              layoutMode: 'full',
+              sections: {
+                executiveKpis: true,
+                patrons: false,
+                hiddenPatrons: false,
+                cohorts: true,
+                removedCohortStudents: true,
+                legacyCohorts: true,
+                weeklyLiteracy: true,
+                catalogAndInventory: false,
+                circulation: false,
+                summariesAndTopReaders: false,
+                certificates: false,
+                competitions: false,
+                transcommAndEvents: false,
+                staffAndGovernance: false,
+              },
+              hiddenRecordFlags: { ...DEFAULT_HIDDEN_FLAGS },
+              showAggregateStats: true,
+              showIndividualRecords: true,
+              updatedBy: 'system',
+            },
+          },
+          { upsert: true }
+        ),
+      ]);
+    })().catch((err) => {
+      defaultPagesSeedPromise = null;
+      throw err;
     });
   }
 
-  const existingLegacy = await PublicPageConfig.findOne({ slug: 'legacy-cohorts' })
-    .select('_id')
-    .lean();
-  if (!existingLegacy) {
-    await PublicPageConfig.create({
-      slug: 'legacy-cohorts',
-      title: 'Legacy Cohort Batches & Historical Literacy Archive',
-      subtitle:
-        'Complete record of unregistered legacy cohort batches (doherty-cohort-1, doherty-cohort-2, outOfClass), removed learners, and weekly attendance history',
-      enabled: true,
-      isBuiltIn: true,
-      defaultMode: 'all_time',
-      defaultYear: currentYear,
-      allowVisitorPeriodSwitch: true,
-      layoutMode: 'full',
-      sections: {
-        executiveKpis: true,
-        patrons: false,
-        hiddenPatrons: false,
-        cohorts: true,
-        removedCohortStudents: true,
-        legacyCohorts: true,
-        weeklyLiteracy: true,
-        catalogAndInventory: false,
-        circulation: false,
-        summariesAndTopReaders: false,
-        certificates: false,
-        competitions: false,
-        transcommAndEvents: false,
-        staffAndGovernance: false,
-      },
-      hiddenRecordFlags: { ...DEFAULT_HIDDEN_FLAGS },
-      showAggregateStats: true,
-      showIndividualRecords: true,
-      updatedBy: 'system',
-    });
-  }
+  return defaultPagesSeedPromise;
 }
 
 export async function listPublicPageConfigs(): Promise<PublicPageConfigDTO[]> {
@@ -855,12 +871,21 @@ export async function getPublicPagePayload(
   const now = new Date();
   const currentYear = now.getFullYear();
 
+  const maxAllowedYear = currentYear + 2;
+  const fallbackYear =
+    Number.isInteger(config.defaultYear) && config.defaultYear >= 2020 && config.defaultYear <= maxAllowedYear
+      ? config.defaultYear
+      : currentYear;
   const effectiveMode: PublicPageDefaultMode =
     config.allowVisitorPeriodSwitch && options.mode ? options.mode : config.defaultMode;
   const effectiveYear =
-    config.allowVisitorPeriodSwitch && options.year && Number.isInteger(options.year)
+    config.allowVisitorPeriodSwitch &&
+    typeof options.year === 'number' &&
+    Number.isInteger(options.year) &&
+    options.year >= 2020 &&
+    options.year <= maxAllowedYear
       ? options.year
-      : config.defaultYear || currentYear;
+      : fallbackYear;
 
   const yearBounds = resolveCalendarYearBounds(effectiveYear);
   const fromDate =
@@ -1432,8 +1457,7 @@ export async function getPublicPagePayload(
       if (!isLegacyBatch && !isRemovedOrInactive && !config.sections.cohorts) {
         continue;
       }
-      if (c.isRemoved && (!flags.includeRemovedCohortStudents || (!config.sections.removedCohortStudents && !isLegacyBatch))) {
-        if (!c.isRemoved) continue;
+      if (c.isRemoved) {
         if (!flags.includeRemovedCohortStudents) continue;
         if (!config.sections.removedCohortStudents && !(isLegacyBatch && config.sections.legacyCohorts)) {
           continue;

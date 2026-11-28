@@ -15,18 +15,18 @@
 **Suggested fix:** Store a modal-scoped error string (cleared on dialog open/close and submit) and render an `<Alert severity="error">` inside `<DialogContent>` of the Create, Edit, and Delete dialogs (`lines 928, 969, 1008`).
 **Resolution:**
 
-### F-08 [P2] open - Non-atomic ensureDefaultPublicPages seeding risks duplicate-key errors under concurrent cold starts
+### F-08 [P2] fixed - Non-atomic ensureDefaultPublicPages seeding risks duplicate-key errors under concurrent cold starts
 
 **File:** src/lib/public/publicStatsService.ts:628-690
 **Found:** 2026-11-28 by /audit (scope: current; lens: performance)
 **Why it matters:** `ensureDefaultPublicPages()` executes sequential `findOne` checks followed by `PublicPageConfig.create()` on every config read/write and `getPublicPagePayload()` call. Under concurrent cold-start requests (such as parallel unauthenticated `/public/[page]` traffic once exposed in Feature 50) before `'stats'` or `'legacy-cohorts'` exist, simultaneous calls can race into `create()` and fail with an unhandled MongoDB `E11000` duplicate-key error on `slug`.
 **Suggested fix:** Replace the `findOne` plus `create` pairs with atomic `PublicPageConfig.updateOne({ slug }, { $setOnInsert: { ... } }, { upsert: true })` and short-circuit repeated seeding checks once confirmed in a warm process.
-**Resolution:**
+**Resolution:** Replaced check-then-insert seeding in `ensureDefaultPublicPages()` (`src/lib/public/publicStatsService.ts`) with atomic `PublicPageConfig.updateOne({ slug }, { $setOnInsert: ... }, { upsert: true })` calls and memoized `defaultPagesSeedPromise` across warm requests.
 
-### F-09 [P3] open - Unreachable nested branch in cohortsSection and unbounded visitor year parameter
+### F-09 [P3] fixed - Unreachable nested branch in cohortsSection and unbounded visitor year parameter
 
 **File:** src/lib/public/publicStatsService.ts:1435-1441
 **Found:** 2026-11-28 by /audit (scope: current; lens: quality)
 **Why it matters:** Inside `if (c.isRemoved && ...)` at lines 1435-1441, `if (!c.isRemoved) continue;` (line 1436) is unreachable and the nested `continue` checks repeat the enclosing condition. Separately, `getPublicPagePayload()` (`lines 860-863`) accepts any integer `options.year` when `allowVisitorPeriodSwitch` is enabled without clamping to `[2020, currentYear + 2]`, so extreme visitor-supplied integers could produce invalid `Date` bounds.
 **Suggested fix:** Simplify lines 1435-1441 into a single flat guard and clamp or validate `options.year` against `[2020, currentYear + 2]`.
-**Resolution:**
+**Resolution:** Flattened the `c.isRemoved` guard in `cohortsSection` and bounded both `config.defaultYear` fallback and `options.year` to `[2020, currentYear + 2]` inside `getPublicPagePayload()`.

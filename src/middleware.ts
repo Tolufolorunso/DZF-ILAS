@@ -17,6 +17,8 @@ const PUBLIC_PATHS = [
   '/transcomm',
   '/api/transcomm/articles',
   '/api/public/stats',
+  '/api/public/pages',
+  '/public',
 ];
 
 export async function middleware(request: NextRequest) {
@@ -39,7 +41,16 @@ export async function middleware(request: NextRequest) {
 
   // 3. Allow public paths to proceed
   if (isPublic) {
-    return NextResponse.next();
+    const response = NextResponse.next();
+    if (
+      pathname === '/public' ||
+      pathname.startsWith('/public/') ||
+      pathname === '/api/public/pages' ||
+      pathname.startsWith('/api/public/pages/')
+    ) {
+      response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    }
+    return response;
   }
 
   // 4. Handle root path '/' (Allow root homepage for all visitors and staff)
