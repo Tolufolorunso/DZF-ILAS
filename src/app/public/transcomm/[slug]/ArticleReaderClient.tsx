@@ -328,7 +328,7 @@ export function ArticleReaderClient({
             >
               <Button
                 component={Link}
-                href="/transcomm"
+                href="/public/transcomm"
                 startIcon={<ArrowLeftIcon size={16} />}
                 sx={{
                   textTransform: 'none',

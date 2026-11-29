@@ -165,15 +165,6 @@ export interface AnnualStatsReportDTO {
       combinedUniqueLiteracyStudents: number;
       totalUniqueAttendingPatrons: number;
     };
-    cohortBatchBreakdown: Array<{
-      cohortType: string;
-      displayName: string;
-      uniqueStudentsPresent: number;
-      presentMarks: number;
-      absentMarks: number;
-      totalMarks: number;
-      attendanceRate: number;
-    }>;
     byStudentClassGrade: Array<{
       classGrade: string;
       uniqueStudents: number;
@@ -283,7 +274,13 @@ export interface AnnualStatsReportDTO {
       enrolledInPeriod: number;
       totalStudents: number;
       activeStudents: number;
+      removedStudents: number;
       certifiedStudents: number;
+      uniqueStudentsPresent: number;
+      presentMarks: number;
+      absentMarks: number;
+      totalMarks: number;
+      attendanceRate: number;
     }>;
     certificatesIssuedInPeriod: number;
     certificatesCumulativeNonRevoked: number;
@@ -1291,12 +1288,18 @@ export async function getAnnualStats(
   const cohortGroupDisplayMap = new Map<string, string>();
   const batchStatsMap = new Map<
     string,
-    { enrolledInPeriod: number; total: number; active: number; certified: number }
+    { enrolledInPeriod: number; total: number; active: number; removed: number; certified: number }
   >();
 
   for (const g of cohortGroupsAll) {
     cohortGroupDisplayMap.set(g.cohortType, g.displayName || g.cohortType);
-    batchStatsMap.set(g.cohortType, { enrolledInPeriod: 0, total: 0, active: 0, certified: 0 });
+    batchStatsMap.set(g.cohortType, {
+      enrolledInPeriod: 0,
+      total: 0,
+      active: 0,
+      removed: 0,
+      certified: 0,
+    });
     const gCreated = new Date(g.createdAt);
     if (!isNaN(gCreated.getTime()) && gCreated <= toDate) {
       totalBatchesCumulative++;
@@ -1331,6 +1334,7 @@ export async function getAnnualStats(
       enrolledInPeriod: 0,
       total: 0,
       active: 0,
+      removed: 0,
       certified: 0,
     };
 
@@ -1339,6 +1343,7 @@ export async function getAnnualStats(
       bEntry.total++;
       if (c.isRemoved) {
         cumulativeRemovedStudents++;
+        bEntry.removed++;
       } else if (c.active !== false) {
         cumulativeActiveStudents++;
         bEntry.active++;
@@ -1441,18 +1446,6 @@ export async function getAnnualStats(
     }
   }
 
-  const cohortBatchBreakdown = Array.from(cohortBatchAttMap.entries())
-    .map(([cohortType, stats]) => ({
-      cohortType,
-      displayName: cohortGroupDisplayMap.get(cohortType) || cohortType,
-      uniqueStudentsPresent: stats.presentStudents.size,
-      presentMarks: stats.presentMarks,
-      absentMarks: stats.absentMarks,
-      totalMarks: stats.totalMarks,
-      attendanceRate: toRate(stats.presentMarks, stats.totalMarks),
-    }))
-    .sort((a, b) => b.presentMarks - a.presentMarks || b.totalMarks - a.totalMarks);
-
   const byStudentClassGrade = Array.from(gradeAttMap.entries())
     .map(([classGrade, val]) => ({
       classGrade,
@@ -1552,17 +1545,46 @@ export async function getAnnualStats(
       : null,
   };
 
-  const batchBreakdown = Array.from(batchStatsMap.entries())
-    .map(([cohortType, stats]) => ({
-      cohortType,
-      displayName: cohortGroupDisplayMap.get(cohortType) || cohortType,
-      enrolledInPeriod: stats.enrolledInPeriod,
-      totalStudents: stats.total,
-      activeStudents: stats.active,
-      certifiedStudents: stats.certified,
-    }))
-    .filter((b) => b.totalStudents > 0 || b.enrolledInPeriod > 0)
-    .sort((a, b) => b.enrolledInPeriod - a.enrolledInPeriod || b.totalStudents - a.totalStudents);
+  const unifiedBatchKeys = new Set<string>([
+    ...Array.from(batchStatsMap.keys()),
+    ...Array.from(cohortBatchAttMap.keys()),
+  ]);
+
+  const batchBreakdown = Array.from(unifiedBatchKeys)
+    .map((cohortType) => {
+      const stats = batchStatsMap.get(cohortType) || {
+        enrolledInPeriod: 0,
+        total: 0,
+        active: 0,
+        removed: 0,
+        certified: 0,
+      };
+      const att = cohortBatchAttMap.get(cohortType);
+      const presentMarks = att?.presentMarks || 0;
+      const absentMarks = att?.absentMarks || 0;
+      const totalMarks = att?.totalMarks || 0;
+      return {
+        cohortType,
+        displayName: cohortGroupDisplayMap.get(cohortType) || cohortType,
+        enrolledInPeriod: stats.enrolledInPeriod,
+        totalStudents: stats.total,
+        activeStudents: stats.active,
+        removedStudents: stats.removed,
+        certifiedStudents: stats.certified,
+        uniqueStudentsPresent: att ? att.presentStudents.size : 0,
+        presentMarks,
+        absentMarks,
+        totalMarks,
+        attendanceRate: toRate(presentMarks, totalMarks),
+      };
+    })
+    .filter((b) => b.totalStudents > 0 || b.enrolledInPeriod > 0 || b.totalMarks > 0)
+    .sort(
+      (a, b) =>
+        b.presentMarks - a.presentMarks ||
+        b.enrolledInPeriod - a.enrolledInPeriod ||
+        b.totalStudents - a.totalStudents
+    );
 
   let certificatesIssuedInPeriod = 0;
   let certificatesCumulativeNonRevoked = 0;
@@ -1849,7 +1871,6 @@ export async function getAnnualStats(
         combinedUniqueLiteracyStudents: combinedLiteracyStudents.size,
         totalUniqueAttendingPatrons: allAttendingPatrons.size,
       },
-      cohortBatchBreakdown,
       byStudentClassGrade,
       studentBreakdown,
       weeklySummary,

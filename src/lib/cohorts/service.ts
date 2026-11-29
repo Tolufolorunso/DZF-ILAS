@@ -86,16 +86,8 @@ function calculateCohortStats(students: ICohortDocument[]): CohortStats {
   let activeStudents = 0;
   let certifiedStudents = 0;
   let removedStudents = 0;
-  let totalAttendanceSum = 0;
-  let studentsWithAttendance = 0;
-
-  // Find max weeks recorded in this cohort to serve as benchmark
-  let maxWeeks = 1;
-  students.forEach((s) => {
-    if (s.attendance && s.attendance.length > maxWeeks) {
-      maxWeeks = s.attendance.length;
-    }
-  });
+  let presentMarks = 0;
+  let totalMarked = 0;
 
   students.forEach((student) => {
     if (student.isRemoved) {
@@ -108,17 +100,16 @@ function calculateCohortStats(students: ICohortDocument[]): CohortStats {
       certifiedStudents++;
     }
 
-    const attendedWeeks = (student.attendance || []).filter((a) => a.attended).length;
-    totalAttendanceSum += attendedWeeks;
-
-    if (!student.isRemoved && student.active) {
-      studentsWithAttendance++;
+    for (const mark of student.attendance || []) {
+      totalMarked++;
+      if (mark.attended) {
+        presentMarks++;
+      }
     }
   });
 
-  const possibleAttendance = (studentsWithAttendance || totalStudents) * maxWeeks;
   const attendanceRate =
-    possibleAttendance > 0 ? Math.round((totalAttendanceSum / possibleAttendance) * 100) : 0;
+    totalMarked > 0 ? Math.round((presentMarks / totalMarked) * 100) : 0;
 
   return {
     totalStudents,
@@ -126,7 +117,7 @@ function calculateCohortStats(students: ICohortDocument[]): CohortStats {
     certifiedStudents,
     removedStudents,
     attendanceRate: Math.min(100, Math.max(0, attendanceRate)),
-    totalAttendanceRecords: totalAttendanceSum,
+    totalAttendanceRecords: presentMarks,
   };
 }
 
@@ -243,16 +234,6 @@ export async function getCohortsOverviewData(): Promise<{
   const activeCohorts = enrichedGroups.filter((g) => g.active).length;
   const cohortsWithStudents = enrichedGroups.filter((g) => g.stats.totalStudents > 0).length;
 
-  // Compute average attendance across cohorts that have recorded attendance/students
-  const cohortsWithAttendance = enrichedGroups.filter((g) => g.stats.totalStudents > 0);
-  const avgAttendanceRate =
-    cohortsWithAttendance.length > 0
-      ? Math.round(
-          cohortsWithAttendance.reduce((sum, g) => sum + g.stats.attendanceRate * g.stats.totalStudents, 0) /
-            Math.max(1, cohortsWithAttendance.reduce((sum, g) => sum + g.stats.totalStudents, 0))
-        )
-      : baseOverall.attendanceRate;
-
   return {
     cohorts: enrichedGroups,
     overallStats: {
@@ -261,7 +242,7 @@ export async function getCohortsOverviewData(): Promise<{
       activeStudents: baseOverall.activeStudents,
       certifiedStudents: baseOverall.certifiedStudents,
       removedStudents: baseOverall.removedStudents,
-      attendanceRate: Math.min(100, Math.max(0, avgAttendanceRate)),
+      attendanceRate: baseOverall.attendanceRate,
       totalAttendanceRecords: baseOverall.totalAttendanceRecords,
       totalCohorts: enrichedGroups.length,
       activeCohorts,

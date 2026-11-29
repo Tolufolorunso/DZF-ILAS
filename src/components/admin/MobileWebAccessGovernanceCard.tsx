@@ -166,7 +166,7 @@ export function MobileWebAccessGovernanceCard({
                   : 'Staff workspaces (/dashboard/*) and staff authentication (/auth/*) are restricted to desktop and laptop workstations. Mobile and tablet browsers are shown an institutional workstation notice.'}
               </Typography>
               <Typography sx={{ fontSize: '0.78rem', color: '#64748b', mt: 1 }}>
-                ℹ️ Public reading articles (<code style={{ color: dzfColors.maroon[700] }}>/transcomm</code>) and backend REST APIs (<code style={{ color: dzfColors.maroon[700] }}>/api/*</code>) remain accessible on all devices regardless of this setting.
+                ℹ️ Public reading articles (<code style={{ color: dzfColors.maroon[700] }}>/public/transcomm</code>) and backend REST APIs (<code style={{ color: dzfColors.maroon[700] }}>/api/*</code>) remain accessible on all devices regardless of this setting.
               </Typography>
             </Box>
           </Box>
@@ -228,7 +228,7 @@ export function MobileWebAccessGovernanceCard({
                   : 'Permitting mobile web access will allow staff to log in and use operational dashboards directly from phone and tablet web browsers.'}
               </Typography>
               <Typography sx={{ fontSize: '0.82rem', color: '#64748b', lineHeight: 1.6 }}>
-                • Public articles on <code style={{ color: dzfColors.maroon[700] }}>/transcomm</code> remain available to all mobile readers.
+                • Public articles on <code style={{ color: dzfColors.maroon[700] }}>/public/transcomm</code> remain available to all mobile readers.
                 <br />
                 • External Attendance and Android API endpoints (<code style={{ color: dzfColors.maroon[700] }}>/api/*</code>) remain fully functional.
                 <br />

@@ -20,7 +20,7 @@ export default async function NewArticlePage() {
   }
 
   if (!canPublishArticles(user.role)) {
-    redirect('/transcomm');
+    redirect('/public/transcomm');
   }
 
   return <ArticleFormClient user={user} mode="create" />;

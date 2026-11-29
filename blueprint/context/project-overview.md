@@ -1,35 +1,33 @@
 # DZF-ILAS - Project Overview
 
-<!-- blueprint:source-hash 8a5c7beeeaa5313b1119969277dc3970aeec71f76e36b52741d6e3595d5f62c6 -->
+<!-- blueprint:source-hash a09bb2f8587a22b6535152993e02161f25cdd3fd0794a6120c82666413d68ef5 -->
 
-> Centralized internal staff workspace and REST API backend for the Dzuels Educational Foundation (DZF), managing academic library cataloging, patron identity, circulation, and academy engagement.
+> Centralized internal staff workspace and REST API backend for the Dzuels Educational Foundation (DZF), managing academic library cataloging, patron identity, circulation, digital literacy academy operations, and Admin-controlled public transparency views.
 
 ## Problem
 
-DZF operates an academic library and digital academy in Nigeria (2,300+ monographs, 670+ patrons, active loans, literacy cohorts, and reading competitions). DZF-ILAS provides a unified Next.js web workspace and REST API backend across Phases 1-24 covering cataloging, patron identity, circulation, gamification, Google Sheets sync, competitions, certificates, operational calendars, Kanban task governance, real-time SSE + Web Push, admin governance, the Borrowing Statistics Studio with PDF/PNG exports, cohort attendance + external API, laptop pairing, desktop-only workstation guard, unique books borrowed & student reading points Top 10, admin-only annual & weekly literacy performance reports, and Admin-controlled zero-auth `/public/[page]` planning views.
+DZF operates an academic library and digital academy in Nigeria (2,300+ monographs, 670+ patrons, active loans, literacy cohorts, and reading competitions). DZF-ILAS provides a unified Next.js web workspace and REST API backend across Phases 1-25 covering cataloging, patron identity, circulation, gamification, Google Sheets sync, competitions, certificates, operational calendars, Kanban task governance, real-time SSE + Web Push, admin governance, Borrowing Statistics with PDF/PNG exports, cohort attendance + external API, laptop pairing, desktop workstation guard, unique books borrowed & student reading points Top 10, admin-only annual & weekly literacy performance reports, zero-auth `/public/*` portal consolidation with unified cohort/public metrics, and full-app security and staff UX hardening.
 
-## Users & Role Hierarchy
+## Users
 
 1. **IMA (`ima`):** Institutional Oversight & International Management; assigns tasks across all tiers.
 2. **Country Manager (`country_manager`):** Executive national operations; assigns tasks to Admin and subordinate staff.
-3. **Super Administrator (`admin`):** Activates accounts, inspects daily action streams, undos same-day actions until midnight, manages settings & overrides.
+3. **Super Administrator (`admin`):** Activates accounts, inspects daily action streams, executes same-day undo until midnight, manages settings, `/dashboard/annual-stats`, and `/public/*` configurations.
 4. **Assistant Administrator (`asst_admin`):** Operations support, circulation locks, patron/catalog management.
 5. **ICT Officer (`ict`):** Technical operations, scanners, settings, patron/catalog management.
 6. **Librarian (`librarian`):** Cataloging, loan checkouts/returns/renewals, holds, webcam registration, thermal labels.
 7. **Intern / Staff (`intern`, `facility`, `cohort_lead`, `transcomm_author`):** Floor tasks, attendance, cohort rosters, editorial articles.
-8. **Patrons (Beneficiaries):** Students (Primary to Senior Secondary), Teachers, Staff, and Community Guests.
+8. **Patrons & Public Readers:** Beneficiaries (Students, Teachers, Staff, Guests) and zero-auth visitors viewing `/public/*`.
 
 ## Usage model
 
 - **Scale & Performance:** 670+ registered patrons, 2,300+ catalog items, daily attendance batches, and competition leaderboards.
-- **Reachability & Trust:** Authenticated staff platform (`/dashboard/*`) via JWT; public marketing, knowledge, and Admin-controlled planning routes (`/`, `/transcomm`, `/public/[page]`). Public `/public/[page]` routes require no authentication and strip all PII (phone numbers, guardian contacts, emails, addresses, passwords, API keys, private task text).
-- **SEO & Search Indexing:** Only `/transcomm` and `/transcomm/*` are indexed (`index, follow`); `/public/*`, `/dashboard/*`, `/auth/*`, `/api/*`, and `/` are strictly `noindex, nofollow`.
-- **Workstation & Device Policy:** Mobile/tablet browser access to `/dashboard/*` and `/auth/*` is blocked by default (`allowMobileWebAccess: false`), toggled via `/dashboard/admin`. `/transcomm/*`, `/public/*`, `/`, and `/api/*` remain open on all devices.
-- **Public Page Governance:** Strictly `user.role === 'admin'` controls `/dashboard/annual-stats` and which `/public/[page]` pages, sections, and hidden-record flags (`isDeleted`, `isRemoved`, `active: false`, legacy cohorts) are visible.
-- **Dual-Mode API:** Next.js web frontend (`ils_token` cookie) + Android mobile app (`Authorization: Bearer <token>`).
-- **Hardware Integration:** USB/Bluetooth barcode scanners; 60mm x 40mm continuous thermal rolls on Xprinter XP-365B via isolated iframe print pipeline.
-- **Task Governance:** Deletion/archiving restricted strictly to original creator (`assignedBy.username`); assignees scoped to active lanes; 30-day TTL purge on archived tasks.
-- **Vercel Serverless Hosting:** Next.js App Router on Vercel with pooled Mongoose connections and error boundaries.
+- **Reachability & Trust:** Authenticated staff platform (`/dashboard/*`) via JWT; consolidated unauthenticated routes inside `src/app/public/` (`/public`, `/public/[page]`, `/public/transcomm*`, `/public/certificates/verify/[code]`, `/public/competitions/reading/result`) plus `/` and `/auth/*`. Public planning payloads strictly strip all PII (passwords, phones, guardian contacts/addresses, emails, home/school addresses, birthdates, API keys, private task text).
+- **SEO & Search Indexing:** Only `/public/transcomm` and `/public/transcomm/*` (plus redirected `/transcomm*` aliases) are search-indexed (`index, follow`); `/public`, `/public/[page]`, `/public/certificates/*`, `/public/competitions/*`, `/dashboard/*`, `/auth/*`, `/api/*`, and `/` enforce `noindex, nofollow`.
+- **Workstation & Device Policy:** Mobile/tablet browser access to `/dashboard/*` and `/auth/*` is blocked by default (`allowMobileWebAccess: false`), toggled via `/dashboard/admin`. `/public/*`, `/`, and `/api/*` remain accessible on all devices; half-screen Windows touch laptops remain permitted.
+- **Public Governance:** Strictly `user.role === 'admin'` controls `/dashboard/annual-stats` and `PublicPageConfig` records. Laptop pairing (`assignedLaptop` `1-15`) remains untouched inside `/dashboard/cohorts`.
+- **Dual-Mode API & Hardware:** HTTP-only `ils_token` cookies + Android `Authorization: Bearer <token>`; USB/Bluetooth barcode scanners + Xprinter XP-365B 60mm x 40mm isolated iframe thermal labels.
+- **Task Governance & Hosting:** Creator-only archiving/deletion with 30-day TTL purge; deployed on Vercel with pooled Mongoose connections and `vercel.json` headers.
 
 ## Features
 
@@ -78,16 +76,18 @@ DZF operates an academic library and digital academy in Nigeria (2,300+ monograp
 43. **Cohort Attendance & Secret API** - In-app attendance marking and `POST /api/cohorts/[cohortType]/attendance` API key auth.
 44. **Cohort Laptop Pairing Engine** - 15-laptop roster allocation with strict 2-student capacity and partner badges.
 45. **Desktop Workstation Guard** - `allowMobileWebAccess` (default `false`), `/dashboard/admin` card, `/dashboard/*` & `/auth/*` guard, splash screen.
-46. **Unique Books & Student Reading Top 10** - `uniqueBooksBorrowed` KPI alongside `totalCheckouts` (+ exports), plus modular Top 10 Students panel under Borrowing Statistics ranking strictly by borrowing + summary points across Jan-Dec Calendar Year or selected period (isolated from `/dashboard/leaderboard`).
-47. **Annual & Up-to-Date Performance Stats** - Unified `/dashboard/annual-stats` studio (strictly `admin` only) and `GET /api/stats/annual` supporting calendar years and Up-to-Date performance across all domains, with Summary vs Full views, CSV export, and A4 PDF reports.
+46. **Unique Books & Student Reading Top 10** - `uniqueBooksBorrowed` KPI alongside `totalCheckouts` (+ exports), plus modular Top 10 Students panel under Borrowing Statistics ranking strictly by borrowing + summary points.
+47. **Annual & Up-to-Date Performance Stats** - Unified `/dashboard/annual-stats` studio (strictly `admin` only) and `GET /api/stats/annual` supporting calendar years and Up-to-Date mode, with Summary vs Full views, CSV export, and A4 PDF reports.
 48. **Weekly Literacy Breakdown & Annual Refinement** - Hide `Top 10 Attending Students (Literacy & Library)` on `/dashboard/annual-stats` and display structured weekly literacy class attendance (`Week #`, `Date`, `Cohort Batch / Session`, `Present`, `Absent`, `Total`, `%`).
-49. **PublicPageConfig, Admin Controls & 100% DB Stats** - `PublicPageConfig` schema (`stats`, `legacy-cohorts`, custom slugs), strictly `admin`-only studio in `/dashboard/admin`, and 25-collection aggregator exposing hidden/removed/deleted/legacy counts and PII-stripped operational rows.
-50. **Zero-Auth Public Planning Pages (`/public/[page]`)** - Middleware-exempt, mobile-open, `noindex, nofollow` `/public/stats`, `/public/legacy-cohorts` (`doherty-cohort-1`, `doherty-cohort-2`, `outOfClass`, `itdregistrations`), and Admin custom pages.
+49. **PublicPageConfig, Admin Controls & 100% DB Stats** - `PublicPageConfig` schema (`stats`, `legacy-cohorts`, custom slugs), strictly `admin`-only studio in `/dashboard/admin`, and 25-collection PII-redacted aggregator.
+50. **Zero-Auth Public Planning Pages (`/public/[page]`)** - Middleware-exempt, mobile-open, `noindex, nofollow` `/public/stats`, `/public/legacy-cohorts`, and Admin custom pages.
+51. **Public Portal Consolidation (`/public/*`) & Cohort/Stats Streamlining** - Move `/transcomm*`, `/certificates/verify/[code]`, and `/competitions/reading/result` plus `/public/` landing inside `src/app/public/` with compatibility redirects and SEO isolation for TransComm; leave laptop pairing untouched; merge duplicate Annual Stats cohort tables; unify Cohort Attendance % across Cohorts/Annual/Public; and trim internal DB plumbing counters from `/public/stats`.
+52. **Full-App Bug Fixes, Security Hardening & Staff Workspace Ergonomics** - Eliminate TransComm Markdown XSS, bind Certificates Studio dynamically to real `CohortGroup`/`Cohort` batches + fix tab stale fetches, fix `SubmitSummaryModal` `?q=`, include overdue loans in `Active Loans` + name search + `renewalsCount`, fix Task Admin `currentUser`/delete confirmations, fix mixed-case `outOfClass` cohort mutations, standardize `?redirect=` & open-redirect checks, wire `Ctrl + K` Quick Lookup & Dashboard Hero navigation, clean nested `<AppShell>` & half-screen touch detection, unify Toasts/confirmations & SSE cleanup/resync, and polish Acquire/Inventory/Attendance/Leaderboard/Calendar/Competitions/Cohorts/PublicPages UX.
 
 ## Data model
 
 ### User
-- `_id` (ObjectId), `username` (unique lowercase string), `name`, `password` (bcrypt)
+- `_id` (ObjectId), `username` (unique lowercase), `name`, `password` (bcrypt)
 - `role` (`'ima' | 'country_manager' | 'admin' | 'asst_admin' | 'ict' | 'librarian' | 'intern' | 'cohort_lead' | 'transcomm_author' | 'facility'`)
 - `phone?`, `birthMonth?` (1-12), `birthDay?` (1-31), `active` (boolean), `createdAt` / `updatedAt`
 
@@ -95,7 +95,7 @@ DZF operates an academic library and digital academy in Nigeria (2,300+ monograp
 - `_id` (ObjectId), `barcode` (8-digit `YYYY####`, unique), `passportPhoto` (Cloudinary URL)
 - `firstname`, `surname`, `middlename`, `patronType` (`'student' | 'teacher' | 'staff' | 'guest'`), `gender` (`'male' | 'female'`), `phone?`
 - `studentSchoolInfo` ({ schoolName, currentClass, schoolAddress }), `parentInfo` ({ parentName, parentPhoneNumber (req), relationshipToPatron, parentEmail }), `employerInfo`
-- `points` (number), `active` (boolean), `isDeleted` (boolean, soft-delete flag exposed only when Admin enables hidden records on `/public/*`), `createdAt` / `updatedAt`
+- `points` (number), `active` (boolean), `isDeleted` (boolean), `createdAt` / `updatedAt`
 
 ### Cataloging (Monograph)
 - `_id` (ObjectId), `title` ({ mainTitle, subtitle }), `author` ({ mainAuthor, additionalAuthors }), `publicationInfo` ({ publisher, place, year })
@@ -106,36 +106,25 @@ DZF operates an academic library and digital academy in Nigeria (2,300+ monograp
 - `issueDate`, `dueDate` (default 5 days), `returnDate?`, `status` (`'borrowed' | 'returned' | 'overdue' | 'lost'`)
 - `eventTitle?`, `pointsAwarded` (0/1/3), `renewalsCount`, `createdAt` / `updatedAt`
 
-### BookSummary
-- `_id` (ObjectId), `patronId` (ref Patron), `patronBarcode`, `patronName`, `bookId` (ref Cataloging), `bookTitle`, `bookBarcode`
-- `summary`, `rating` (1-5), `submissionDate`, `reviewDate?`, `reviewedAt?`, `status` (`'pending' | 'approved' | 'rejected'`)
-- `points` (number), `pointsAwarded?` (number), `feedback?`, `createdAt` / `updatedAt`
+### BookSummary & Cohort / CohortGroup
+- **BookSummary:** `patronId`, `patronBarcode`, `bookId`, `bookBarcode`, `bookTitle`, `summary`, `rating` (1-5), `status` (`'pending' | 'approved' | 'rejected'`), `points`, `pointsAwarded?`, `submissionDate`, `reviewDate?`
+- **Cohort:** `barcode`, `firstname`, `surname`, `schoolClass`, `cohortType`, `active`, `isRemoved`, `removedAt?`, `receivedCertificate`, `assignedLaptop` (`1-15 | null`), `attendance` (`Array<{ week, date, attended, markedBy }>`)
+- **CohortGroup:** `cohortType` (unique), `displayName`, `description?`, `active`, `spreadsheetId?`
 
-### Task
-- `_id` (ObjectId), `title`, `description?`, `dueDate?`, `priority` (`'low' | 'medium' | 'high'`), `status` (`'todo' | 'inProgress' | 'completed' | 'archived'`)
-- `assignedBy`, `assignedTo`, `targetGroup?`, `assignedByRole?`, `assignedToRole?`, `isSelfAssigned`, `isPrivate`
-- `archivedAt?` (30-day TTL), `inProgressAt?`, `comments` (`Array<{ commenter, commentDate, commentText }>`)
+### Task, DailyAction, Event, Notification, FoundationPreset & SystemSetting
+- **Task:** `title`, `description?`, `dueDate?`, `priority`, `status` (`'todo' | 'inProgress' | 'completed' | 'archived'`), `assignedBy`, `assignedTo`, `targetGroup?`, `isSelfAssigned`, `isPrivate`, `archivedAt?` (30-day TTL), `comments`
+- **DailyAction / Event / Notification / FoundationPreset / SystemSetting:** Same-day reversible action log (`midnight` cutoff), 30/14/7-day Event alerts, SSE-backed Notifications, annual/school/track presets, singleton `SystemSetting` (`externalAttendanceApiKey`, `attributedStaffName`, `allowMobileWebAccess`).
 
-### DailyAction / Event / Notification / FoundationPreset / SystemSetting
-- **DailyAction:** `_id`, `actionType`, `performedBy`, `performedByRole`, `targetEntity`, `targetId`, `reversiblePayload`, `isUndone`, `undoneAt?`, `undoneBy?`, `dayTimestamp` (`YYYY-MM-DD`)
-- **Event:** `_id`, `eventName`, `startDate`, `endDate?`, `academicYear`, `participants?`, `focalPerson?`, `alertsSent` ({ stage30, stage14, stage7 })
-- **Notification:** `_id`, `recipientUsername`, `senderUsername`, `type`, `title`, `message`, `link?`, `read`
-- **FoundationPreset:** `_id`, `category` (`'annual_event' | 'school' | 'cohort_track'`), `name`, `targetMonth?`, `description?`
-- **SystemSetting:** `_id` (`'default'`), `externalAttendanceApiKey?`, `externalAttendanceKeyRevokedAt?`, `attributedStaffName?`, `allowMobileWebAccess` (default: `false`)
+### PublicPageConfig (Public Portal Governance)
+- `slug` (unique lowercase kebab-case; reserves `api`, `admin`, `login`, `auth`, `dashboard`, `public`, `transcomm`, `certificates`, `competitions`), `title`, `subtitle?`, `enabled`, `isBuiltIn`
+- `defaultMode` (`'all_time' | 'year'`), `defaultYear`, `allowVisitorPeriodSwitch`, `layoutMode` (`'summary' | 'full' | 'both'`), `sections`, `hiddenRecordFlags`, `showAggregateStats`, `showIndividualRecords`, `updatedBy`
 
-### PublicPageConfig (Public Transparency Governance)
-- `_id` (ObjectId), `slug` (unique lowercase kebab-case), `title`, `subtitle?`, `enabled` (boolean), `isBuiltIn` (boolean)
-- `defaultMode` (`'all_time' | 'year'`), `defaultYear?` (number), `allowVisitorPeriodSwitch` (boolean), `layoutMode` (`'summary' | 'full' | 'both'`)
-- `sections` (Record of enabled module toggles), `showAggregateStats` (boolean), `showIndividualRecords` (boolean)
-- `hiddenRecordFlags`: `{ includeDeletedPatrons, includeInactivePatrons, includeRemovedCohortStudents, includeInactiveCohortStudents, includeLegacyCohorts, includeRevokedCertificates, includeArchivedTasks, includeUndoneDailyActions, includeLegacyItdRegistrations }`
-- `updatedBy` (admin username), `createdAt` / `updatedAt`
+## Tech stack
 
-## Tech Stack & Architecture
-
-- **Next.js 16 (App Router) + React 19 + TypeScript (strict):** SSR layouts, dynamic Route Handlers, strict contracts.
+- **Next.js 16 (App Router) + React 19 + TypeScript (strict):** SSR layouts, dynamic Route Handlers, route-group SEO isolation, strict contracts.
 - **Material UI (`@mui/material`, `@mui/material-nextjs`) + Emotion:** Custom academic SaaS component system.
 - **MongoDB & Mongoose:** Pooled singleton connections, compound indexes, 30-day TTL archive index.
-- **Integrations & Media:** Cloudinary (photos/covers), Google Sheets API v4 (cohort backups), JsBarcode (SVG barcodes), Xprinter XP-365B iframe thermal print, Server-Sent Events (`/api/stream`), Browser Web Push API.
+- **Integrations & Media:** Cloudinary, Google Sheets API v4, JsBarcode, Xprinter XP-365B iframe thermal print, Server-Sent Events (`/api/stream`), Browser Web Push & `BarcodeDetector` API.
 
 ## Monetization
 
@@ -146,24 +135,12 @@ Not applicable. 100% internal non-profit platform for the Dzuels Educational Fou
 - **Design Language:** Modern Academic SaaS; Midnight Navy (`#0b1d2e`), Scholastic Navy (`#17324d`), Brand Maroon (`#6f1111`), Academic Gold (`#cca349`), WCAG AA compliant.
 - **Core Routes:**
   - `/` - Public welcome board & live stats
-  - `/transcomm` & `/transcomm/[slug]` - Public DRNICER leadership hub (search-indexed, mobile-accessible)
-  - `/public/[page]` (`/public/stats`, `/public/legacy-cohorts`, custom admin pages) - Zero-auth, `noindex`, mobile-accessible planning stats & PII-stripped hidden/legacy record views controlled strictly by `admin`
+  - `/public` - Zero-auth Public Portal directory
+  - `/public/[page]` (`/public/stats`, `/public/legacy-cohorts`, custom admin pages) - Zero-auth, `noindex`, mobile-accessible planning stats & PII-stripped tables controlled strictly by `admin`
+  - `/public/transcomm` & `/public/transcomm/[slug]` - Public DRNICER leadership hub (search-indexed, mobile-accessible; `/transcomm*` redirects here)
+  - `/public/certificates/verify/[code]` & `/public/competitions/reading/result` - Zero-auth certificate verification & live competition scoreboard (`/certificates/verify/*` and `/competitions/reading/result` redirect here)
   - `/auth/login` & `/auth/register` - Staff sign-in & registration (desktop-guarded)
-  - `/dashboard` - Dynamic counters, stats, upcoming milestones
-  - `/dashboard/tasks` - Kanban board, instant chat, archive drawer, creator-only controls
-  - `/dashboard/catalog` & `/dashboard/catalog/acquire` - Monograph inventory & acquisition
-  - `/dashboard/patrons` & `/dashboard/patrons/register` - Patron directory, registration, thermal bulk print
-  - `/dashboard/circulations` - Desk Terminal, Loans, History, Holds, and **Borrowing Statistics Studio** (with Unique Books Borrowed KPI, Top 10 Reading/Summary Students panel, and PDF/PNG exports)
-  - `/dashboard/attendance` - Barcode scanner ("Attendant") & 1-click Literacy attendance
-  - `/dashboard/leaderboard` - Monthly activity leaderboard & podium
-  - `/dashboard/annual-stats` - Admin-only annual & Up-to-Date performance stats studio, weekly literacy breakdown, Executive Summary & Full A4 PDF/CSV reports
-  - `/dashboard/calendar` - Operational calendar matrix & agenda
-  - `/dashboard/inventory` - Asset inventory logs
-  - `/dashboard/cohorts` - Digital literacy cohorts, rosters, Google Sheets sync, laptop allocation
-  - `/dashboard/competitions` - Live competition judging & broadcast results
-  - `/dashboard/certificates` - Vector certificate studio & export pipeline
-  - `/dashboard/transcomm` & `/dashboard/transcomm/new` - Editorial manager & composer
-  - `/dashboard/admin` & `/dashboard/admin/daily-actions` - Staff governance, overrides, audit ledger, Mobile Web Access switch, attendance API keys, daily action undo console
+  - `/dashboard`, `/dashboard/tasks`, `/dashboard/catalog`, `/dashboard/patrons`, `/dashboard/circulations`, `/dashboard/attendance`, `/dashboard/leaderboard`, `/dashboard/annual-stats`, `/dashboard/calendar`, `/dashboard/inventory`, `/dashboard/cohorts`, `/dashboard/competitions`, `/dashboard/certificates`, `/dashboard/transcomm`, `/dashboard/admin`, `/dashboard/admin/daily-actions`
 
 ## Deployment
 

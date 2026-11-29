@@ -306,18 +306,33 @@ export default function AnnualStatsClient({ user, initialReport }: AnnualStatsCl
 
     lines.push('');
     lines.push(
-      ['Cohort Batch', 'Unique Students Present', 'Present Marks', 'Absent Marks', 'Total Marks', 'Attendance Rate (%)']
+      [
+        'Cohort Batch',
+        'Enrolled (Period)',
+        'Total Enrolled',
+        'Active',
+        'Removed',
+        'Certified',
+        'Unique Students Present',
+        'Present Marks',
+        'Absent Marks',
+        'Attendance Rate (%)',
+      ]
         .map(escapeCsvCell)
         .join(',')
     );
-    for (const cb of report.attendance.cohortBatchBreakdown) {
+    for (const cb of report.cohortsAndCertificates.batchBreakdown) {
       lines.push(
         [
           cb.displayName,
+          cb.enrolledInPeriod,
+          cb.totalStudents,
+          cb.activeStudents,
+          cb.removedStudents,
+          cb.certifiedStudents,
           cb.uniqueStudentsPresent,
           cb.presentMarks,
           cb.absentMarks,
-          cb.totalMarks,
           cb.attendanceRate,
         ]
           .map(escapeCsvCell)
@@ -969,42 +984,6 @@ export default function AnnualStatsClient({ user, initialReport }: AnnualStatsCl
           <Grid container spacing={2.5}>
             <Grid size={{ xs: 12, md: 6 }}>
               <Typography variant="subtitle2" sx={{ fontWeight: 700, color: dzfColors.navy[900], mb: 1 }}>
-                Cohort Batch Literacy Attendance
-              </Typography>
-              {report.attendance.cohortBatchBreakdown.length === 0 ? (
-                <Typography variant="body2" sx={{ color: dzfColors.surfaces.textMuted, mb: 2 }}>
-                  No cohort literacy attendance marks recorded in this period.
-                </Typography>
-              ) : (
-                <TableContainer sx={{ mb: 2 }}>
-                  <Table size="small">
-                    <TableHead>
-                      <TableRow>
-                        <TableCell sx={{ fontWeight: 700 }}>Cohort Batch</TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 700 }}>Students</TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 700 }}>Present</TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 700 }}>Absent</TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 700 }}>Rate</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {report.attendance.cohortBatchBreakdown.map((cb) => (
-                        <TableRow key={cb.cohortType} hover>
-                          <TableCell sx={{ fontWeight: 600 }}>{cb.displayName}</TableCell>
-                          <TableCell align="right">{cb.uniqueStudentsPresent}</TableCell>
-                          <TableCell align="right">{cb.presentMarks}</TableCell>
-                          <TableCell align="right">{cb.absentMarks}</TableCell>
-                          <TableCell align="right">
-                            <Chip size="small" label={`${cb.attendanceRate}%`} sx={{ fontWeight: 700 }} />
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-              )}
-
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: dzfColors.navy[900], mb: 1 }}>
                 Student Attendance by Class / Grade
               </Typography>
               {report.attendance.byStudentClassGrade.length === 0 ? (
@@ -1577,10 +1556,13 @@ export default function AnnualStatsClient({ user, initialReport }: AnnualStatsCl
                     <TableHead>
                       <TableRow>
                         <TableCell sx={{ fontWeight: 700 }}>Cohort Batch</TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 700 }}>Enrolled (Period)</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>Enrolled</TableCell>
                         <TableCell align="right" sx={{ fontWeight: 700 }}>Total</TableCell>
                         <TableCell align="right" sx={{ fontWeight: 700 }}>Active</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>Removed</TableCell>
                         <TableCell align="right" sx={{ fontWeight: 700 }}>Certified</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>Present / Marked</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>Rate</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
@@ -1590,7 +1572,12 @@ export default function AnnualStatsClient({ user, initialReport }: AnnualStatsCl
                           <TableCell align="right">{b.enrolledInPeriod}</TableCell>
                           <TableCell align="right">{b.totalStudents}</TableCell>
                           <TableCell align="right">{b.activeStudents}</TableCell>
+                          <TableCell align="right">{b.removedStudents}</TableCell>
                           <TableCell align="right">{b.certifiedStudents}</TableCell>
+                          <TableCell align="right">{b.presentMarks} / {b.totalMarks}</TableCell>
+                          <TableCell align="right">
+                            <Chip size="small" label={`${b.attendanceRate}%`} sx={{ fontWeight: 700 }} />
+                          </TableCell>
                         </TableRow>
                       ))}
                     </TableBody>

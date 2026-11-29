@@ -263,19 +263,6 @@ export function AnnualStatsPrintDialog({
       // 4. Literacy Class & Student Attendance Breakdown (Summary + Full)
       if (isIncluded('attendance')) {
         const lit = report.attendance.literacySummary;
-        const batchAttRows = report.attendance.cohortBatchBreakdown
-          .map(
-            (cb) => `
-            <tr>
-              <td><strong>${escapeHtml(cb.displayName)}</strong></td>
-              <td class="num">${fmtNum(cb.uniqueStudentsPresent)}</td>
-              <td class="num">${fmtNum(cb.presentMarks)}</td>
-              <td class="num">${fmtNum(cb.absentMarks)}</td>
-              <td class="num"><strong>${cb.attendanceRate}%</strong></td>
-            </tr>
-          `
-          )
-          .join('');
         const gradeRows = report.attendance.byStudentClassGrade
           .map(
             (gr) => `
@@ -370,12 +357,6 @@ export function AnnualStatsPrintDialog({
                 sessionRows
                   ? `<p class="sub-line" style="margin-top:6px;"><strong>Literacy & Library Sessions:</strong></p>
                      <table><thead><tr><th>Session Name</th><th>Type</th><th class="num">Check-ins</th><th class="num">Unique Patrons</th></tr></thead><tbody>${sessionRows}</tbody></table>`
-                  : ''
-              }
-              ${
-                batchAttRows
-                  ? `<p class="sub-line" style="margin-top:8px;"><strong>Digital Literacy Cohort Attendance by Batch:</strong></p>
-                     <table><thead><tr><th>Cohort Batch</th><th class="num">Unique Students</th><th class="num">Present Marks</th><th class="num">Absent Marks</th><th class="num">Attendance Rate</th></tr></thead><tbody>${batchAttRows}</tbody></table>`
                   : ''
               }
               ${
@@ -539,7 +520,7 @@ export function AnnualStatsPrintDialog({
           const batchRows = report.cohortsAndCertificates.batchBreakdown
             .map(
               (b) =>
-                `<tr><td>${escapeHtml(b.displayName)}</td><td class="num">${fmtNum(b.enrolledInPeriod)}</td><td class="num">${fmtNum(b.totalStudents)}</td><td class="num">${fmtNum(b.activeStudents)}</td><td class="num">${fmtNum(b.certifiedStudents)}</td></tr>`
+                `<tr><td>${escapeHtml(b.displayName)}</td><td class="num">${fmtNum(b.enrolledInPeriod)}</td><td class="num">${fmtNum(b.totalStudents)}</td><td class="num">${fmtNum(b.activeStudents)}</td><td class="num">${fmtNum(b.removedStudents)}</td><td class="num">${fmtNum(b.certifiedStudents)}</td><td class="num">${fmtNum(b.presentMarks)} / ${fmtNum(b.totalMarks)}</td><td class="num"><strong>${b.attendanceRate}%</strong></td></tr>`
             )
             .join('');
           sectionsHtml.push(`
@@ -548,7 +529,7 @@ export function AnnualStatsPrintDialog({
               <p class="sub-line">Batches Created: ${fmtNum(report.cohortsAndCertificates.batchesCreatedInPeriod)} | Enrollments in Period: ${fmtNum(report.cohortsAndCertificates.enrollmentsInPeriod)} | Active Laptops Assigned: ${fmtNum(report.cohortsAndCertificates.laptopsAssignedCumulative)} | Certificates Issued: ${fmtNum(report.cohortsAndCertificates.certificatesIssuedInPeriod)}</p>
               ${
                 batchRows
-                  ? `<table><thead><tr><th>Cohort Batch</th><th class="num">Enrolled (Period)</th><th class="num">Total Enrolled</th><th class="num">Active</th><th class="num">Certified</th></tr></thead><tbody>${batchRows}</tbody></table>`
+                  ? `<table><thead><tr><th>Cohort Batch</th><th class="num">Enrolled (Period)</th><th class="num">Total</th><th class="num">Active</th><th class="num">Removed</th><th class="num">Certified</th><th class="num">Present / Marked</th><th class="num">Rate</th></tr></thead><tbody>${batchRows}</tbody></table>`
                   : ''
               }
             </div>

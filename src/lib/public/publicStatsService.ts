@@ -14,7 +14,6 @@ import {
   Hold,
   Inventory,
   Library,
-  MonthlyActivity,
   Notification,
   Patron,
   PublicPageConfig,
@@ -172,14 +171,12 @@ export interface PublicWholeAppTotals {
   registeredCohortGroupsCount: number;
   legacyUnregisteredBatchesCount: number;
   legacyItdRegistrationsCount: number;
-  legacyRegistrationsCollectionCount: number;
   catalogTitlesTotal: number;
   catalogCopiesTotal: number;
   catalogCopiesAvailable: number;
   inventoryItemsTotal: number;
   inventoryUnitsTotal: number;
   libraryLoansTotal: number;
-  libraryBranchDocsCount: number;
   holdsTotal: number;
   attendanceScannerTotal: number;
   cohortAttendanceMarksPresent: number;
@@ -192,18 +189,8 @@ export interface PublicWholeAppTotals {
   transcommArticlesInactive: number;
   eventsTotal: number;
   tasksTotal: number;
-  tasksArchived: number;
-  tasksPrivate: number;
   requisitionsTotal: number;
-  monthlyActivityTotal: number;
-  dailyActionsTotal: number;
-  dailyActionsUndone: number;
-  auditLogsTotal: number;
-  presetsTotal: number;
-  notificationsTotal: number;
   staffUsersTotal: number;
-  staffUsersActive: number;
-  staffUsersInactive: number;
 }
 
 export interface PublicPagePayloadDTO {
@@ -381,7 +368,17 @@ const SECTION_KEYS = Object.keys(DEFAULT_SECTIONS) as Array<keyof IPublicPageSec
 const HIDDEN_FLAG_KEYS = Object.keys(DEFAULT_HIDDEN_FLAGS) as Array<keyof IPublicPageHiddenFlags>;
 
 const STRICT_SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const RESERVED_SLUGS = new Set(['api', 'admin', 'login', 'auth', 'dashboard', 'public']);
+const RESERVED_SLUGS = new Set([
+  'api',
+  'admin',
+  'login',
+  'auth',
+  'dashboard',
+  'public',
+  'transcomm',
+  'certificates',
+  'competitions',
+]);
 
 const PATRON_ROWS_CAP = 300;
 const HIDDEN_PATRON_ROWS_CAP = 500;
@@ -926,13 +923,13 @@ export async function getPublicPagePayload(
   const needCompsDocs = (needAgg && config.sections.competitions) || needExecKpis;
   const needTranscommAndEvents = (needAgg && config.sections.transcommAndEvents) || needExecKpis;
   const needStaffAndGovernance = (needAgg && config.sections.staffAndGovernance) || needExecKpis;
+  const needStaffGovDeep = needAgg && config.sections.staffAndGovernance;
   const needItdDocs =
     (config.sections.legacyCohorts && needInd && flags.includeLegacyItdRegistrations) || needExecKpis;
   const needTopReaders = config.sections.summariesAndTopReaders && needInd;
 
   const db = conn.connection.db;
   const itdCol = db ? db.collection('itdregistrations') : null;
-  const legacyRegCol = db ? db.collection('registrations') : null;
 
   // Strictly project non-PII fields and skip unused heavy collections
   const [
@@ -953,14 +950,11 @@ export async function getPublicPagePayload(
     tasksAll,
     requisitionsAll,
     usersAll,
-    monthlyActivityTotal,
     dailyActionsAll,
-    auditLogsAllTimeTotal,
     auditLogsYearTotal,
     presetsTotal,
     notificationsTotal,
     itdDocs,
-    legacyRegCount,
     topReadingResult,
   ] = await Promise.all([
     needPatronsDocs
@@ -1026,30 +1020,21 @@ export async function getPublicPagePayload(
       ? Requisition.find({}).select('status quantity price estimatedCost createdAt').lean()
       : Promise.resolve([]),
     needStaffAndGovernance ? User.find({}).select('active createdAt').lean() : Promise.resolve([]),
-    needExecKpis || (needAgg && config.sections.staffAndGovernance)
-      ? MonthlyActivity.countDocuments({})
-      : Promise.resolve(0),
-    needStaffAndGovernance
+    needStaffGovDeep
       ? DailyAction.find({}).select('isUndone createdAt').lean()
       : Promise.resolve([]),
-    needExecKpis ? AuditLog.countDocuments({}) : Promise.resolve(0),
-    needAgg && config.sections.staffAndGovernance
+    needStaffGovDeep
       ? AuditLog.countDocuments(
           effectiveMode === 'year' ? { createdAt: { $gte: fromDate, $lte: toDate } } : {}
         )
       : Promise.resolve(0),
-    needExecKpis || (needAgg && config.sections.staffAndGovernance)
-      ? FoundationPreset.countDocuments({})
-      : Promise.resolve(0),
-    needExecKpis || (needAgg && config.sections.staffAndGovernance)
-      ? Notification.countDocuments({})
-      : Promise.resolve(0),
+    needStaffGovDeep ? FoundationPreset.countDocuments({}) : Promise.resolve(0),
+    needStaffGovDeep ? Notification.countDocuments({}) : Promise.resolve(0),
     needItdDocs && itdCol
       ? itdCol
           .find({}, { projection: { name: 1, barcode: 1, gender: 1, class: 1, member: 1, createdAt: 1 } })
           .toArray()
       : Promise.resolve([]),
-    needExecKpis && legacyRegCol ? legacyRegCol.countDocuments({}) : Promise.resolve(0),
     needTopReaders
       ? getTopReadingStudents(
           effectiveMode === 'all_time'
@@ -1091,7 +1076,6 @@ export async function getPublicPagePayload(
 
   // Shared helper aggregates used across both wholeAppTotals and individual sections
   const libraryLoansOnly = libraryDocsAll.filter((d) => Boolean((d.bookBarcode || '').trim()));
-  const libraryBranchDocsCount = libraryDocsAll.length - libraryLoansOnly.length;
 
   let patronsRawTotal = patronsAll.length;
   let patronsDeleted = 0;
@@ -1150,11 +1134,6 @@ export async function getPublicPagePayload(
 
   const certificatesRevoked = certificatesAll.filter((c) => Boolean(c.isRevoked)).length;
   const transcommArticlesInactive = articlesAll.filter((a) => !a.isActive).length;
-  const tasksArchived = tasksAll.filter((t) => t.status === 'archived').length;
-  const tasksPrivate = tasksAll.filter((t) => Boolean(t.isPrivate)).length;
-  const dailyActionsUndone = dailyActionsAll.filter((d) => Boolean(d.isUndone)).length;
-  const staffUsersActive = usersAll.filter((u) => Boolean(u.active)).length;
-  const staffUsersInactive = usersAll.length - staffUsersActive;
 
   // Unified loans (Library loans + O(1)-indexed deduplication against Cataloging history)
   const unifiedLoans: Array<{
@@ -1265,14 +1244,12 @@ export async function getPublicPagePayload(
       registeredCohortGroupsCount: cohortGroupsAll.length,
       legacyUnregisteredBatchesCount,
       legacyItdRegistrationsCount: itdDocs.length,
-      legacyRegistrationsCollectionCount: legacyRegCount,
       catalogTitlesTotal: catalogDocsAll.length,
       catalogCopiesTotal,
       catalogCopiesAvailable,
       inventoryItemsTotal: inventoryDocsAll.length,
       inventoryUnitsTotal,
       libraryLoansTotal: unifiedLoans.length,
-      libraryBranchDocsCount,
       holdsTotal: holdsCount,
       attendanceScannerTotal: attendanceAll.length,
       cohortAttendanceMarksPresent,
@@ -1285,18 +1262,8 @@ export async function getPublicPagePayload(
       transcommArticlesInactive,
       eventsTotal: eventsAll.length,
       tasksTotal: tasksAll.length,
-      tasksArchived,
-      tasksPrivate,
       requisitionsTotal: requisitionsAll.length,
-      monthlyActivityTotal,
-      dailyActionsTotal: dailyActionsAll.length,
-      dailyActionsUndone,
-      auditLogsTotal: auditLogsAllTimeTotal,
-      presetsTotal,
-      notificationsTotal,
       staffUsersTotal: usersAll.length,
-      staffUsersActive,
-      staffUsersInactive,
     };
   }
 
@@ -1686,29 +1653,29 @@ export async function getPublicPagePayload(
       if (isNaN(dt.getTime())) continue;
       if (effectiveMode === 'year' && (dt < utcFromDate || dt > utcToDate)) continue;
       const cType = att.classType || 'other';
+      if (cType === 'library') continue;
+
       const pKey = (att.patronId ? String(att.patronId) : '') || (att.patronBarcode || '').trim();
       const sEntry = scannerTypeMap.get(cType) || { count: 0, patrons: new Set<string>() };
       sEntry.count++;
       if (pKey) sEntry.patrons.add(pKey);
       scannerTypeMap.set(cType, sEntry);
 
-      if (cType !== 'library') {
-        const sName = (att.className || 'General Session').trim();
-        const dateStr = dt.toISOString().slice(0, 10);
-        const isoWk = getIsoWeek(dt);
-        const key = `scanner::${cType}::${sName.toLowerCase()}::${dateStr}`;
-        const entry = wkMap.get(key) || {
-          weekNumber: isoWk,
-          weekLabel: `Week ${isoWk}`,
-          date: dateStr,
-          programName: sName,
-          source: 'scanner' as const,
-          presentCount: 0,
-          absentCount: 0,
-        };
-        entry.presentCount++;
-        wkMap.set(key, entry);
-      }
+      const sName = (att.className || 'General Session').trim();
+      const dateStr = dt.toISOString().slice(0, 10);
+      const isoWk = getIsoWeek(dt);
+      const key = `scanner::${cType}::${sName.toLowerCase()}::${dateStr}`;
+      const entry = wkMap.get(key) || {
+        weekNumber: isoWk,
+        weekLabel: `Week ${isoWk}`,
+        date: dateStr,
+        programName: sName,
+        source: 'scanner' as const,
+        presentCount: 0,
+        absentCount: 0,
+      };
+      entry.presentCount++;
+      wkMap.set(key, entry);
     }
 
     const weeklyRowsAll: PublicWeeklyLiteracyRow[] = Array.from(wkMap.entries())

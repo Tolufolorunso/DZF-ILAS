@@ -162,7 +162,7 @@ export function TranscommManageClient({
         <Box>
           <Typography
             component={Link}
-            href={`/transcomm/${row.slug}`}
+            href={`/public/transcomm/${row.slug}`}
             sx={{
               fontWeight: 700,
               fontSize: '0.9rem',
@@ -284,7 +284,7 @@ export function TranscommManageClient({
           <Tooltip title="Read Live">
             <IconButton
               component={Link}
-              href={`/transcomm/${row.slug}`}
+              href={`/public/transcomm/${row.slug}`}
               size="small"
               sx={{ color: dzfColors.navy[700] }}
             >
@@ -374,7 +374,7 @@ export function TranscommManageClient({
 
                 <Button
                   component={Link}
-                  href="/transcomm"
+                  href="/public/transcomm"
                   variant="outlined"
                   sx={{
                     borderColor: 'rgba(255, 255, 255, 0.4)',

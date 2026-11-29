@@ -58,7 +58,10 @@ export default function PublicPlanningError({
           >
             Try Again
           </Button>
-          <Button component={Link} href="/transcomm" variant="outlined" sx={{ textTransform: 'none' }}>
+          <Button component={Link} href="/public" variant="outlined" sx={{ textTransform: 'none' }}>
+            Portal Directory
+          </Button>
+          <Button component={Link} href="/public/transcomm" variant="outlined" sx={{ textTransform: 'none' }}>
             Knowledge Hub
           </Button>
         </Stack>

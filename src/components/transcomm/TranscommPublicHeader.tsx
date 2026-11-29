@@ -89,7 +89,7 @@ export function TranscommPublicHeader() {
             </Button>
             <Button
               component={Link}
-              href="/transcomm"
+              href="/public/transcomm"
               sx={{
                 textTransform: 'none',
                 color: dzfColors.maroon[900],

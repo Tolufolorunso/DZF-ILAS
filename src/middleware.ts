@@ -42,11 +42,14 @@ export async function middleware(request: NextRequest) {
   // 3. Allow public paths to proceed
   if (isPublic) {
     const response = NextResponse.next();
+    const isTranscommPublic =
+      pathname === '/public/transcomm' || pathname.startsWith('/public/transcomm/');
     if (
-      pathname === '/public' ||
-      pathname.startsWith('/public/') ||
-      pathname === '/api/public/pages' ||
-      pathname.startsWith('/api/public/pages/')
+      !isTranscommPublic &&
+      (pathname === '/public' ||
+        pathname.startsWith('/public/') ||
+        pathname === '/api/public/pages' ||
+        pathname.startsWith('/api/public/pages/'))
     ) {
       response.headers.set('X-Robots-Tag', 'noindex, nofollow');
     }

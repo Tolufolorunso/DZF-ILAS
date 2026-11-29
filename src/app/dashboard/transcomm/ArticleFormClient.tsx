@@ -259,7 +259,7 @@ export function ArticleFormClient({
                     setSlug(e.target.value);
                     setSlugAuto(false);
                   }}
-                  helperText={`Public route: /transcomm/${slug || 'article-slug'}`}
+                  helperText={`Public route: /public/transcomm/${slug || 'article-slug'}`}
                 />
               </Box>
 

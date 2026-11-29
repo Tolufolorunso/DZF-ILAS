@@ -335,11 +335,11 @@ export function PublicPageClient({ initialPayload }: PublicPageClientProps) {
         <EmptySectionNotice message="No report sections or display modes are enabled for this public page." />
       )}
 
-      {/* 100% App Totals (25-Collection Database Snapshot) */}
+      {/* 100% App Program & Operations Snapshot */}
       {wholeAppTotals && (
         <PublicSectionCard
-          title="100% Database Transparency Snapshot (All 25 Collections)"
-          subtitle="Includes raw active, inactive, soft-deleted, removed, revoked, undone, archived, and legacy collection totals"
+          title="100% Program &amp; Operations Transparency Snapshot"
+          subtitle="Includes raw active, inactive, soft-deleted, removed, revoked, and legacy cohort program totals"
         >
           <Grid container spacing={1.5}>
             <Grid size={{ xs: 6, sm: 4, md: 3 }}>
@@ -360,15 +360,15 @@ export function PublicPageClient({ initialPayload }: PublicPageClientProps) {
             </Grid>
             <Grid size={{ xs: 6, sm: 4, md: 3 }}>
               <PublicKpiTile
-                label="Legacy Batches & ITD"
+                label="Legacy Batches &amp; ITD"
                 value={wholeAppTotals.legacyUnregisteredBatchesCount}
-                helper={`${wholeAppTotals.legacyItdRegistrationsCount} itdregistrations, ${wholeAppTotals.legacyRegistrationsCollectionCount} registrations`}
+                helper={`${wholeAppTotals.legacyItdRegistrationsCount} legacy ITD records`}
                 tone="gold"
               />
             </Grid>
             <Grid size={{ xs: 6, sm: 4, md: 3 }}>
               <PublicKpiTile
-                label="Catalog & Inventory"
+                label="Catalog &amp; Inventory"
                 value={wholeAppTotals.catalogTitlesTotal}
                 helper={`${wholeAppTotals.catalogCopiesTotal} copies, ${wholeAppTotals.inventoryUnitsTotal} inventory units`}
                 tone="green"
@@ -376,9 +376,9 @@ export function PublicPageClient({ initialPayload }: PublicPageClientProps) {
             </Grid>
             <Grid size={{ xs: 6, sm: 4, md: 3 }}>
               <PublicKpiTile
-                label="Loans & Holds"
+                label="Loans &amp; Holds"
                 value={wholeAppTotals.libraryLoansTotal}
-                helper={`${wholeAppTotals.holdsTotal} holds, ${wholeAppTotals.libraryBranchDocsCount} branch docs`}
+                helper={`${wholeAppTotals.holdsTotal} active/queued holds`}
                 tone="navy"
               />
             </Grid>
@@ -392,7 +392,7 @@ export function PublicPageClient({ initialPayload }: PublicPageClientProps) {
             </Grid>
             <Grid size={{ xs: 6, sm: 4, md: 3 }}>
               <PublicKpiTile
-                label="Summaries, Certs & Comps"
+                label="Summaries, Certs &amp; Comps"
                 value={wholeAppTotals.bookSummariesTotal + wholeAppTotals.certificatesTotal + wholeAppTotals.competitionsTotal}
                 helper={`${wholeAppTotals.bookSummariesTotal} summaries, ${wholeAppTotals.certificatesTotal} certs (${wholeAppTotals.certificatesRevoked} revoked), ${wholeAppTotals.competitionsTotal} comps`}
                 tone="gold"
@@ -400,9 +400,9 @@ export function PublicPageClient({ initialPayload }: PublicPageClientProps) {
             </Grid>
             <Grid size={{ xs: 6, sm: 4, md: 3 }}>
               <PublicKpiTile
-                label="Governance, Staff & Logs"
-                value={wholeAppTotals.auditLogsTotal}
-                helper={`${wholeAppTotals.staffUsersTotal} staff, ${wholeAppTotals.tasksTotal} tasks (${wholeAppTotals.tasksArchived} archived), ${wholeAppTotals.dailyActionsTotal} daily (${wholeAppTotals.dailyActionsUndone} undone)`}
+                label="Staff &amp; Operations"
+                value={wholeAppTotals.staffUsersTotal}
+                helper={`${wholeAppTotals.tasksTotal} tasks, ${wholeAppTotals.requisitionsTotal} requisitions, ${wholeAppTotals.eventsTotal} events`}
                 tone="slate"
               />
             </Grid>

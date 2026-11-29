@@ -34,7 +34,7 @@ export default async function EditArticlePage({ params }: PageProps) {
   }
 
   if (!canPublishArticles(user.role)) {
-    redirect('/transcomm');
+    redirect('/public/transcomm');
   }
 
   const article = await getArticleById(id);

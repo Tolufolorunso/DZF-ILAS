@@ -4,7 +4,7 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: '*',
-      allow: ['/transcomm', '/transcomm/'],
+      allow: ['/public/transcomm', '/public/transcomm/', '/transcomm', '/transcomm/'],
       disallow: ['/'],
     },
   };

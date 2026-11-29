@@ -1190,7 +1190,7 @@ export default function CertificateStudioClient({
                             </Tooltip>
                             <Tooltip title="View Public Verification URL">
                               <Link
-                                href={`/certificates/verify/${cert.certificateCode}`}
+                                href={`/public/certificates/verify/${cert.certificateCode}`}
                                 target="_blank"
                                 style={{ textDecoration: 'none' }}
                               >

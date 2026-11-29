@@ -118,6 +118,26 @@ const nextConfig: NextConfig = {
         destination: '/dashboard/transcomm/:path*',
         permanent: false,
       },
+      {
+        source: '/transcomm',
+        destination: '/public/transcomm',
+        permanent: false,
+      },
+      {
+        source: '/transcomm/:slug',
+        destination: '/public/transcomm/:slug',
+        permanent: false,
+      },
+      {
+        source: '/certificates/verify/:code',
+        destination: '/public/certificates/verify/:code',
+        permanent: false,
+      },
+      {
+        source: '/competitions/reading/result',
+        destination: '/public/competitions/reading/result',
+        permanent: false,
+      },
     ];
   },
 };

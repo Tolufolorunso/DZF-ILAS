@@ -22,7 +22,7 @@ export default async function TranscommManagePage() {
   }
 
   if (!canPublishArticles(user.role)) {
-    redirect('/transcomm');
+    redirect('/public/transcomm');
   }
 
   const initialArticles = await listArticles({ status: 'all', limit: 100 });

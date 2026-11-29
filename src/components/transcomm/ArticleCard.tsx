@@ -32,7 +32,7 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
   return (
     <Card
       component={Link}
-      href={`/transcomm/${article.slug}`}
+      href={`/public/transcomm/${article.slug}`}
       sx={{
         display: 'flex',
         flexDirection: 'column',

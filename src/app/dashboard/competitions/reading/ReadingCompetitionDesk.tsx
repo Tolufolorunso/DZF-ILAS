@@ -474,7 +474,7 @@ export function ReadingCompetitionDesk({
 
           <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap' }}>
             <Link
-              href="/competitions/reading/result"
+              href="/public/competitions/reading/result"
               target="_blank"
               style={{ textDecoration: 'none' }}
             >
@@ -1360,7 +1360,7 @@ export function ReadingCompetitionDesk({
             <Typography variant="body2" sx={{ color: '#475569' }}>
               {session.isPublished
                 ? 'Unpublishing will hide official positions and mark the broadcast as provisional for public visitors.'
-                : 'Publishing will release official standings and category podium winners to students, parents, and public viewers at /competitions/reading/result.'}
+                : 'Publishing will release official standings and category podium winners to students, parents, and public viewers at /public/competitions/reading/result.'}
             </Typography>
           </DialogContent>
           <DialogActions sx={{ p: 2 }}>

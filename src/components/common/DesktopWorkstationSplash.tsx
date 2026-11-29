@@ -142,7 +142,7 @@ export function DesktopWorkstationSplash() {
 
         {/* Action Buttons */}
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-          <Link href="/transcomm" style={{ textDecoration: 'none' }}>
+          <Link href="/public/transcomm" style={{ textDecoration: 'none' }}>
             <DZFButton
               variant="primary"
               fullWidth

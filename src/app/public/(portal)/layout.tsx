@@ -91,7 +91,18 @@ export default function PublicPlanningLayout({
                 }}
               />
               <Link
-                href="/transcomm"
+                href="/public"
+                style={{
+                  color: '#dceaf3',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  textDecoration: 'none',
+                }}
+              >
+                Portal Hub
+              </Link>
+              <Link
+                href="/public/transcomm"
                 style={{
                   color: '#dceaf3',
                   fontSize: '0.8rem',
