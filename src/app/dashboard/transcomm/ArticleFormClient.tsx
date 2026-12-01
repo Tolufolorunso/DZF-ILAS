@@ -18,7 +18,6 @@ import FormControlLabel from '@mui/material/FormControlLabel';
 import Switch from '@mui/material/Switch';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import AppShell from '@/components/layout/AppShell';
 import { dzfColors } from '@/theme/colors';
 import type { ITokenPayload } from '@/lib/auth/jwt';
 import type {
@@ -171,8 +170,7 @@ export function ArticleFormClient({
   };
 
   return (
-    <AppShell user={user} activeNavId="transcomm">
-      <Box sx={{ pb: 8, backgroundColor: '#ffffff', minHeight: '100vh' }}>
+    <Box sx={{ pb: 8, backgroundColor: '#ffffff', minHeight: '100vh' }}>
         {/* Top Header */}
         <Box
           sx={{
@@ -448,7 +446,6 @@ export function ArticleFormClient({
           </Box>
         </Container>
       </Box>
-    </AppShell>
   );
 }
 

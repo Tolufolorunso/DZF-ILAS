@@ -46,7 +46,6 @@ import {
 } from '@/components/ui/DZFIcons';
 
 import { ITokenPayload } from '@/lib/auth/jwt';
-import { AppShell } from '@/components/layout/AppShell';
 import { DZFStatCard } from '@/components/ui/DZFStatCard';
 import {
   ICompetitionResultData,
@@ -418,8 +417,7 @@ export function ReadingCompetitionDesk({
   };
 
   return (
-    <AppShell activeNavId="competitions" user={user}>
-      <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 1400, mx: 'auto' }}>
+    <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 1400, mx: 'auto' }}>
         {/* Header Banner */}
         <Box
           sx={{
@@ -1390,6 +1388,5 @@ export function ReadingCompetitionDesk({
           </DialogActions>
         </Dialog>
       </Box>
-    </AppShell>
   );
 }

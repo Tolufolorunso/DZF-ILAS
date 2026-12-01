@@ -20,9 +20,12 @@ import Chip from '@mui/material/Chip';
 import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
 import Switch from '@mui/material/Switch';
+import Tooltip from '@mui/material/Tooltip';
+import CircularProgress from '@mui/material/CircularProgress';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import { dzfColors } from '@/theme/colors';
+import { useVisibilityFocusSync } from '@/lib/sync/useVisibilityFocusSync';
 import {
   MenuIcon,
   BellIcon,
@@ -39,6 +42,7 @@ import {
   AwardIcon,
   CalendarIcon,
   CheckCircleIcon,
+  RefreshIcon,
 } from '@/components/ui/DZFIcons';
 import DZFBadge from '@/components/ui/DZFBadge';
 
@@ -191,11 +195,14 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [collapsed, setCollapsed] = React.useState(false);
 
-  // Notifications State & Polling
+  // Notifications State (Action, Bell & Focus Sync)
   const [notifications, setNotifications] = React.useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = React.useState<number>(0);
   const [notifAnchor, setNotifAnchor] = React.useState<HTMLElement | null>(null);
   const [isUpdatingNotifs, setIsUpdatingNotifs] = React.useState<boolean>(false);
+  const [isRefreshingNotifs, setIsRefreshingNotifs] = React.useState<boolean>(false);
+  const hasSeededNotifsRef = React.useRef<boolean>(false);
+  const knownNotifIdsRef = React.useRef<Set<string>>(new Set());
 
   // In-App Toast & Web Push Alerts State
   const [toastAlert, setToastAlert] = React.useState<{
@@ -239,22 +246,59 @@ export function AppShell({
     }
   };
 
-  const fetchNotifications = React.useCallback(async () => {
-    try {
-      const res = await fetch('/api/notifications');
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success) {
-          setNotifications(data.notifications || []);
-          setUnreadCount(data.unreadCount || 0);
+  const fetchNotifications = React.useCallback(
+    async (showSpinner = false) => {
+      if (isInsideShell || !user) return;
+      if (showSpinner) setIsRefreshingNotifs(true);
+      try {
+        const res = await fetch('/api/notifications');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success) {
+            const incoming: NotificationItem[] = data.notifications || [];
+            if (hasSeededNotifsRef.current) {
+              const newlyArrived = incoming.find(
+                (n) => !n.read && !knownNotifIdsRef.current.has(n.id)
+              );
+              if (newlyArrived) {
+                setToastAlert({
+                  open: true,
+                  title: newlyArrived.title,
+                  message: newlyArrived.message,
+                  link: newlyArrived.link,
+                });
+                playNotificationChime();
+                if (
+                  typeof window !== 'undefined' &&
+                  typeof document !== 'undefined' &&
+                  document.hidden &&
+                  localStorage.getItem('dzf_desktop_alerts') === 'true'
+                ) {
+                  dispatchDesktopNotification(
+                    newlyArrived.title,
+                    newlyArrived.message,
+                    newlyArrived.link
+                  );
+                }
+              }
+            }
+            knownNotifIdsRef.current = new Set(incoming.map((n) => n.id));
+            hasSeededNotifsRef.current = true;
+            setNotifications(incoming);
+            setUnreadCount(data.unreadCount || 0);
+          }
         }
+      } catch {
+        // non-blocking sync catch
+      } finally {
+        if (showSpinner) setIsRefreshingNotifs(false);
       }
-    } catch {
-      // non-blocking polling catch
-    }
-  }, []);
+    },
+    [isInsideShell, user]
+  );
 
   const fetchBroadcast = React.useCallback(async () => {
+    if (isInsideShell || !user) return;
     try {
       const res = await fetch('/api/admin/broadcast');
       if (res.ok) {
@@ -274,143 +318,10 @@ export function AppShell({
     } catch {
       // non-blocking
     }
-  }, []);
-
-  React.useEffect(() => {
-    fetchBroadcast();
-  }, [fetchBroadcast]);
-
-  // Real-Time Server-Sent Events (SSE) live pipeline with auto-reconnection
-  React.useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    let eventSource: EventSource | null = null;
-    let retryTimer: ReturnType<typeof setTimeout> | null = null;
-    let isUnmounted = false;
-
-    const connectSSE = () => {
-      if (isUnmounted) return;
-      try {
-        eventSource = new EventSource('/api/stream');
-
-        eventSource.addEventListener('notification:created', (e: MessageEvent) => {
-          try {
-            const parsed = JSON.parse(e.data);
-            const newNotif = parsed.payload;
-            if (newNotif) {
-              setNotifications((prev) => {
-                if (prev.some((n) => n.id === newNotif.id)) return prev;
-                return [newNotif, ...prev];
-              });
-              setUnreadCount((prev) => prev + 1);
-
-              // Floating Toast alert
-              setToastAlert({
-                open: true,
-                title: newNotif.title,
-                message: newNotif.message,
-                link: newNotif.link,
-              });
-
-              // Synthetic audio chime
-              playNotificationChime();
-
-              // HTML5 Desktop Web Push if tab is hidden / minimized
-              if (
-                document.hidden &&
-                typeof window !== 'undefined' &&
-                localStorage.getItem('dzf_desktop_alerts') === 'true'
-              ) {
-                dispatchDesktopNotification(newNotif.title, newNotif.message, newNotif.link);
-              }
-            }
-          } catch (err) {
-            console.warn('[SSE_NOTIF_PARSE_WARN]', err);
-          }
-        });
-
-        // Forward realtime events to window so any workspace client (like Tasks) can react instantly
-        const forwardToWindow = (e: MessageEvent) => {
-          try {
-            const parsed = JSON.parse(e.data);
-            window.dispatchEvent(new CustomEvent('dzf:realtime', { detail: parsed }));
-          } catch {
-            // ignore
-          }
-        };
-
-        eventSource.addEventListener('task:created', forwardToWindow);
-        eventSource.addEventListener('task:updated', forwardToWindow);
-        eventSource.addEventListener('task:deleted', forwardToWindow);
-        eventSource.addEventListener('comment:added', forwardToWindow);
-        eventSource.addEventListener('comment:deleted', forwardToWindow);
-        eventSource.addEventListener('broadcast', (e: MessageEvent) => {
-          forwardToWindow(e);
-          try {
-            const parsed = JSON.parse(e.data);
-            const payload = parsed.data || parsed.payload || parsed;
-            if (payload && payload.message) {
-              setBroadcastBanner({
-                message: payload.message,
-                severity: payload.severity || 'info',
-                isActive: true,
-                link: payload.link,
-                updatedAt: payload.timestamp || new Date().toISOString(),
-              });
-              setIsBroadcastDismissed(false);
-              playNotificationChime();
-              if (
-                typeof window !== 'undefined' &&
-                localStorage.getItem('dzf_desktop_alerts') === 'true'
-              ) {
-                dispatchDesktopNotification(
-                  payload.title || 'Institutional Announcement',
-                  payload.message,
-                  payload.link
-                );
-              }
-            }
-          } catch {
-            // ignore
-          }
-        });
-
-        eventSource.onerror = () => {
-          if (eventSource) {
-            eventSource.close();
-            eventSource = null;
-          }
-          if (!isUnmounted) {
-            retryTimer = setTimeout(connectSSE, 5000);
-          }
-        };
-      } catch {
-        if (!isUnmounted) {
-          retryTimer = setTimeout(connectSSE, 5000);
-        }
-      }
-    };
-
-    connectSSE();
-
-    return () => {
-      isUnmounted = true;
-      if (eventSource) {
-        eventSource.close();
-      }
-      if (retryTimer) {
-        clearTimeout(retryTimer);
-      }
-    };
-  }, []);
-
-  React.useEffect(() => {
-    fetchNotifications();
-    const timer = setInterval(fetchNotifications, 30000);
-    return () => clearInterval(timer);
-  }, [fetchNotifications]);
+  }, [isInsideShell, user]);
 
   const fetchNavStats = React.useCallback(async () => {
+    if (isInsideShell || !user) return;
     try {
       const res = await fetch('/api/public/stats');
       if (res.ok) {
@@ -425,22 +336,26 @@ export function AppShell({
     } catch {
       // non-blocking
     }
-  }, []);
+  }, [isInsideShell, user]);
 
   React.useEffect(() => {
-    fetchNavStats();
-    const handleRealtime = () => {
-      fetchNavStats();
-    };
-    window.addEventListener('dzf:realtime', handleRealtime);
-    return () => {
-      window.removeEventListener('dzf:realtime', handleRealtime);
-    };
-  }, [fetchNavStats]);
+    if (isInsideShell || !user) return;
+    void fetchBroadcast();
+    void fetchNotifications();
+    void fetchNavStats();
+  }, [isInsideShell, user, fetchBroadcast, fetchNotifications, fetchNavStats]);
+
+  useVisibilityFocusSync(
+    () => {
+      void fetchNotifications();
+      void fetchBroadcast();
+    },
+    { enabled: !isInsideShell && Boolean(user), cooldownMs: 60_000 }
+  );
 
   const handleOpenNotifications = (event: React.MouseEvent<HTMLElement>) => {
     setNotifAnchor(event.currentTarget);
-    fetchNotifications();
+    void fetchNotifications(true);
   };
 
   const handleCloseNotifications = () => {
@@ -1240,24 +1155,43 @@ export function AppShell({
               )}
             </Box>
 
-            {unreadCount > 0 && (
-              <Button
-                size="small"
-                onClick={handleMarkAllRead}
-                disabled={isUpdatingNotifs}
-                sx={{
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
-                  color: dzfColors.navy[700],
-                  textTransform: 'none',
-                  p: 0.5,
-                  minWidth: 0,
-                  '&:hover': { backgroundColor: 'transparent', color: dzfColors.navy[950], textDecoration: 'underline' },
-                }}
-              >
-                Mark all read
-              </Button>
-            )}
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+              <Tooltip title="Refresh notifications">
+                <span>
+                  <IconButton
+                    size="small"
+                    aria-label="Refresh notifications"
+                    onClick={() => void fetchNotifications(true)}
+                    disabled={isRefreshingNotifs || isUpdatingNotifs}
+                    sx={{ color: dzfColors.navy[700] }}
+                  >
+                    {isRefreshingNotifs ? (
+                      <CircularProgress size={14} color="inherit" />
+                    ) : (
+                      <RefreshIcon size={15} />
+                    )}
+                  </IconButton>
+                </span>
+              </Tooltip>
+              {unreadCount > 0 && (
+                <Button
+                  size="small"
+                  onClick={handleMarkAllRead}
+                  disabled={isUpdatingNotifs}
+                  sx={{
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    color: dzfColors.navy[700],
+                    textTransform: 'none',
+                    p: 0.5,
+                    minWidth: 0,
+                    '&:hover': { backgroundColor: 'transparent', color: dzfColors.navy[950], textDecoration: 'underline' },
+                  }}
+                >
+                  Mark all read
+                </Button>
+              )}
+            </Box>
           </Box>
 
           {/* Notifications List */}

@@ -2,7 +2,6 @@ import { redirect } from 'next/navigation';
 import connectDB from '@/lib/db';
 import { Patron, IPatron } from '@/models/Patron';
 import { getSessionUser } from '@/lib/auth/session';
-import AppShell from '@/components/layout/AppShell';
 import PatronListClient from './PatronListClient';
 
 export const metadata = {
@@ -40,12 +39,10 @@ export default async function PatronsPage() {
   }
 
   return (
-    <AppShell user={user}>
-      <PatronListClient
-        initialPatrons={initialPatrons}
-        initialTotal={initialTotal}
-        user={user}
-      />
-    </AppShell>
+    <PatronListClient
+      initialPatrons={initialPatrons}
+      initialTotal={initialTotal}
+      user={user}
+    />
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import Link from 'next/link';
 import {
   Box,
@@ -32,9 +32,8 @@ import {
   BookIcon as MenuBookIcon,
   StarIcon as GradeIcon,
   ArrowLeftIcon as ArrowBackIcon,
-  PauseIcon,
-  PlayIcon as PlayArrowIcon,
 } from '@/components/ui/DZFIcons';
+import { useVisibilityFocusSync } from '@/lib/sync/useVisibilityFocusSync';
 
 import {
   ICompetitionResultData,
@@ -55,8 +54,6 @@ export function ResultClient({ initialData }: ResultClientProps) {
   const [data, setData] = useState<ICompetitionResultData>(initialData);
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [loading, setLoading] = useState<boolean>(false);
-  const [autoRefresh, setAutoRefresh] = useState<boolean>(true);
-  const [countdown, setCountdown] = useState<number>(60);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
 
   const fetchResults = useCallback(
@@ -84,22 +81,9 @@ export function ResultClient({ initialData }: ResultClientProps) {
     [data.sessionKey, selectedCategory]
   );
 
-  // Auto-refresh timer
-  useEffect(() => {
-    if (!autoRefresh) return;
-
-    const timer = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          fetchResults(selectedCategory);
-          return 60;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [autoRefresh, fetchResults, selectedCategory]);
+  useVisibilityFocusSync(() => void fetchResults(selectedCategory), {
+    cooldownMs: 60_000,
+  });
 
   const handleCategoryChange = (
     _event: React.SyntheticEvent,
@@ -107,7 +91,6 @@ export function ResultClient({ initialData }: ResultClientProps) {
   ) => {
     setSelectedCategory(newValue);
     fetchResults(newValue);
-    setCountdown(60);
   };
 
   // Helper for Category Tones from Section 7.3.7
@@ -381,18 +364,9 @@ export function ResultClient({ initialData }: ResultClientProps) {
             >
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.7)' }}>
-                  Auto-Refresh: {autoRefresh ? `every ${countdown}s` : 'Paused'}
+                  Sync: Manual &amp; Tab Focus
                 </Typography>
                 <Box sx={{ display: 'flex', gap: 0.5 }}>
-                  <Tooltip title={autoRefresh ? 'Pause Auto-Refresh' : 'Resume Auto-Refresh'}>
-                    <IconButton
-                      size="small"
-                      onClick={() => setAutoRefresh(!autoRefresh)}
-                      sx={{ color: '#ffffff' }}
-                    >
-                      {autoRefresh ? <PauseIcon fontSize="small" /> : <PlayArrowIcon fontSize="small" />}
-                    </IconButton>
-                  </Tooltip>
                   <Tooltip title="Refresh Now">
                     <IconButton
                       size="small"

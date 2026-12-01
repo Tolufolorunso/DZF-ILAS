@@ -7,7 +7,6 @@ import Typography from '@mui/material/Typography';
 import Grid from '@mui/material/Grid';
 import Card from '@mui/material/Card';
 import { dzfColors } from '@/theme/colors';
-import { AppShell } from '@/components/layout/AppShell';
 import DZFStatCard from '@/components/ui/DZFStatCard';
 import DZFButton from '@/components/ui/DZFButton';
 import DZFBadge from '@/components/ui/DZFBadge';
@@ -26,7 +25,6 @@ interface DashboardClientProps {
 
 export default function DashboardClient({ user }: DashboardClientProps) {
   const router = useRouter();
-  const [activeNav, setActiveNav] = React.useState('dashboard');
   const [stats, setStats] = React.useState<{
     patrons: number;
     books: number;
@@ -61,29 +59,13 @@ export default function DashboardClient({ user }: DashboardClientProps) {
     };
   }, []);
 
-  const handleLogout = async () => {
-    try {
-      await fetch('/api/auth/logout', { method: 'POST' });
-    } finally {
-      router.push('/auth/login');
-      router.refresh();
-    }
-  };
-
   const formattedRole = user.role
     .split('_')
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ');
 
   return (
-    <AppShell
-      activeNavId={activeNav}
-      onNavigate={setActiveNav}
-      staffName={user.name || user.username}
-      staffRole={formattedRole}
-      onLogout={handleLogout}
-    >
-      <Box sx={{ maxWidth: 1200, mx: 'auto' }}>
+    <Box sx={{ maxWidth: 1200, mx: 'auto' }}>
         {/* Welcome Banner */}
         <Card
           sx={{
@@ -142,7 +124,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
                 variant="primary"
                 size="medium"
                 startIcon={<BarcodeIcon size={18} />}
-                onClick={() => setActiveNav('attendance')}
+                onClick={() => router.push('/dashboard/attendance')}
               >
                 Launch Barcode Scanner
               </DZFButton>
@@ -150,7 +132,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
                 variant="secondary"
                 size="medium"
                 startIcon={<BookIcon size={18} />}
-                onClick={() => setActiveNav('catalog')}
+                onClick={() => router.push('/dashboard/catalog')}
               >
                 Catalog Repository
               </DZFButton>
@@ -249,6 +231,5 @@ export default function DashboardClient({ user }: DashboardClientProps) {
           </Box>
         </Card>
       </Box>
-    </AppShell>
   );
 }

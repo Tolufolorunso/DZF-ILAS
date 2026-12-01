@@ -19,7 +19,6 @@ import DialogActions from '@mui/material/DialogActions';
 import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
 import Link from 'next/link';
-import AppShell from '@/components/layout/AppShell';
 import { dzfColors } from '@/theme/colors';
 import type { ITokenPayload } from '@/lib/auth/jwt';
 import type { ITranscommArticleData } from '@/lib/transcomm/types';
@@ -46,7 +45,6 @@ export interface TranscommManageClientProps {
 }
 
 export function TranscommManageClient({
-  user,
   initialArticles,
 }: TranscommManageClientProps) {
   const [articles, setArticles] = React.useState<ITranscommArticleData[]>(initialArticles);
@@ -318,8 +316,7 @@ export function TranscommManageClient({
   ];
 
   return (
-    <AppShell user={user} activeNavId="transcomm">
-      <Box sx={{ pb: 8, backgroundColor: '#ffffff', minHeight: '100vh' }}>
+    <Box sx={{ pb: 8, backgroundColor: '#ffffff', minHeight: '100vh' }}>
         {/* Management Header Banner */}
         <Box
           sx={{
@@ -557,7 +554,6 @@ export function TranscommManageClient({
           </Alert>
         </Snackbar>
       </Box>
-    </AppShell>
   );
 }
 

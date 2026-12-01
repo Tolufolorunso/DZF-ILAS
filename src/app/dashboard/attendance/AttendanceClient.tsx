@@ -8,7 +8,6 @@ import Tab from '@mui/material/Tab';
 import Grid from '@mui/material/Grid';
 import { dzfColors } from '@/theme/colors';
 import {
-  AppShell,
   PageHeader,
   DZFStatCard,
   CheckCircleIcon,
@@ -36,7 +35,6 @@ interface AttendanceClientProps {
 }
 
 export default function AttendanceClient({
-  user,
   initialStats,
   initialSessions,
   initialLogs,
@@ -121,8 +119,7 @@ export default function AttendanceClient({
   );
 
   return (
-    <AppShell activeNavId="attendance" user={user}>
-      <Box sx={{ p: { xs: 2, sm: 3, md: 4 }, maxWidth: 1400, mx: 'auto' }}>
+    <Box sx={{ p: { xs: 2, sm: 3, md: 4 }, maxWidth: 1400, mx: 'auto' }}>
         {/* Header */}
         <PageHeader
           title="Barcode Attendance & Class Session Tracking"
@@ -252,6 +249,5 @@ export default function AttendanceClient({
           />
         )}
       </Box>
-    </AppShell>
   );
 }
