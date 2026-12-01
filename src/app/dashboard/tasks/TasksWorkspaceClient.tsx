@@ -4,16 +4,16 @@ import * as React from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { ITokenPayload } from '@/lib/auth/jwt';
-import type { ITaskItemDTO, ITaskCommentDTO } from '@/lib/admin/types';
-import { AppShell } from '@/components/layout/AppShell';
+import type { ITaskItemDTO } from '@/lib/admin/types';
 import TaskKanbanBoard, { KanbanStatus } from '@/components/admin/TaskKanbanBoard';
 import TaskFormDialog from '@/components/admin/TaskFormDialog';
 import TaskEditDialog, { TaskUpdatePayload } from '@/components/admin/TaskEditDialog';
 import ArchivedTasksModal from '@/components/admin/ArchivedTasksModal';
 import TaskDiscussionDrawer from '@/components/admin/TaskDiscussionDrawer';
 import { DZFButton, ArchiveIcon } from '@/components';
+import { RefreshIcon } from '@/components/ui/DZFIcons';
 import { dzfColors } from '@/theme/colors';
-import Chip from '@mui/material/Chip';
+import { useVisibilityFocusSync } from '@/lib/sync/useVisibilityFocusSync';
 import Alert from '@mui/material/Alert';
 import Snackbar from '@mui/material/Snackbar';
 
@@ -31,6 +31,7 @@ export default function TasksWorkspaceClient({
   const [isCreateOpen, setIsCreateOpen] = React.useState(false);
   const [isArchiveOpen, setIsArchiveOpen] = React.useState(false);
   const [loadingArchived, setLoadingArchived] = React.useState(false);
+  const [isRefreshing, setIsRefreshing] = React.useState(false);
   const [selectedEditTask, setSelectedEditTask] = React.useState<ITaskItemDTO | null>(null);
   const [selectedDiscussionTask, setSelectedDiscussionTask] = React.useState<ITaskItemDTO | null>(null);
   const [errorAlert, setErrorAlert] = React.useState<string | null>(null);
@@ -57,170 +58,54 @@ export default function TasksWorkspaceClient({
     fetchArchivedTasks();
   }, [fetchArchivedTasks]);
 
-  // Real-time synchronization for active operational tasks
-  const fetchRemoteTasks = React.useCallback(async () => {
-    if (typeof document !== 'undefined' && document.hidden) return;
-    if (selectedEditTask || isCreateOpen || isArchiveOpen) return;
+  // Sync active operational tasks on explicit Refresh or throttled tab focus
+  const fetchRemoteTasks = React.useCallback(
+    async (force = false) => {
+      if (!force) {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        if (selectedEditTask || isCreateOpen || isArchiveOpen) return;
+      }
 
-    try {
-      const res = await fetch('/api/admin/tasks?limit=100');
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && Array.isArray(data.tasks)) {
-          setTasks((prev) => {
-            const hasChanged = JSON.stringify(prev) !== JSON.stringify(data.tasks);
-            return hasChanged ? data.tasks : prev;
-          });
+      try {
+        if (force) setIsRefreshing(true);
+        const res = await fetch('/api/admin/tasks?limit=100');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && Array.isArray(data.tasks)) {
+            setTasks((prev) => {
+              const hasChanged = JSON.stringify(prev) !== JSON.stringify(data.tasks);
+              return hasChanged ? data.tasks : prev;
+            });
 
-          if (selectedDiscussionTask) {
-            const updatedCurrent = data.tasks.find(
-              (t: ITaskItemDTO) => t.id === selectedDiscussionTask.id
-            );
-            if (
-              updatedCurrent &&
-              JSON.stringify(updatedCurrent) !== JSON.stringify(selectedDiscussionTask)
-            ) {
-              setSelectedDiscussionTask(updatedCurrent);
+            if (selectedDiscussionTask) {
+              const updatedCurrent = data.tasks.find(
+                (t: ITaskItemDTO) => t.id === selectedDiscussionTask.id
+              );
+              if (
+                updatedCurrent &&
+                JSON.stringify(updatedCurrent) !== JSON.stringify(selectedDiscussionTask)
+              ) {
+                setSelectedDiscussionTask(updatedCurrent);
+              }
             }
           }
         }
+      } catch (err) {
+        console.warn('Task sync warning:', err);
+      } finally {
+        if (force) setIsRefreshing(false);
       }
-    } catch (err) {
-      console.warn('Real-time task sync warning:', err);
+    },
+    [selectedEditTask, isCreateOpen, isArchiveOpen, selectedDiscussionTask]
+  );
+
+  useVisibilityFocusSync(
+    () => void fetchRemoteTasks(false),
+    {
+      enabled: !selectedEditTask && !isCreateOpen && !isArchiveOpen,
+      cooldownMs: 60_000,
     }
-  }, [selectedEditTask, isCreateOpen, isArchiveOpen, selectedDiscussionTask]);
-
-  React.useEffect(() => {
-    const timer = setInterval(fetchRemoteTasks, 15000);
-    return () => clearInterval(timer);
-  }, [fetchRemoteTasks]);
-
-  // Instant Real-Time live event sync via SSE (Window event dispatched from AppShell)
-  React.useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const handleRealtimeEvent = (e: Event) => {
-      const customEvent = e as CustomEvent<{
-        type: string;
-        payload: Record<string, unknown> | ITaskItemDTO;
-      }>;
-      const { type, payload } = customEvent.detail || {};
-      if (!type || !payload) return;
-
-      if (type === 'task:created') {
-        const createdTask = payload as unknown as ITaskItemDTO;
-        if (createdTask.status !== 'archived') {
-          setTasks((prev) => {
-            if (prev.some((t) => t.id === createdTask.id)) {
-              return prev.map((t) => (t.id === createdTask.id ? createdTask : t));
-            }
-            return [createdTask, ...prev];
-          });
-        }
-      } else if (type === 'task:updated') {
-        const updatedTask = payload as unknown as ITaskItemDTO;
-        if (updatedTask.status === 'archived') {
-          setTasks((prev) => prev.filter((t) => t.id !== updatedTask.id));
-          fetchArchivedTasks();
-        } else {
-          setTasks((prev) => {
-            if (!prev.some((t) => t.id === updatedTask.id)) {
-              return [updatedTask, ...prev];
-            }
-            return prev.map((t) => (t.id === updatedTask.id ? updatedTask : t));
-          });
-        }
-
-        setSelectedDiscussionTask((current) =>
-          current && current.id === updatedTask.id ? updatedTask : current
-        );
-      } else if (type === 'task:deleted') {
-        const deletedPayload = payload as { taskId?: string };
-        const deletedId = deletedPayload.taskId;
-        if (deletedId) {
-          setTasks((prev) => prev.filter((t) => t.id !== deletedId));
-          setArchivedTasks((prev) => prev.filter((t) => t.id !== deletedId));
-          setSelectedDiscussionTask((current) =>
-            current && current.id === deletedId ? null : current
-          );
-        }
-      } else if (type === 'comment:added') {
-        const commentPayload = payload as unknown as {
-          taskId: string;
-          comment?: ITaskCommentDTO;
-          task?: ITaskItemDTO;
-        };
-        const { taskId, comment, task: updatedTask } = commentPayload;
-        if (taskId) {
-          setTasks((prev) =>
-            prev.map((t) =>
-              t.id === taskId
-                ? updatedTask || {
-                    ...t,
-                    comments: comment ? [...(t.comments || []), comment] : t.comments,
-                  }
-                : t
-            )
-          );
-
-          setSelectedDiscussionTask((current) => {
-            if (!current || current.id !== taskId) return current;
-            if (updatedTask) return updatedTask;
-            const existingComments = current.comments || [];
-            if (
-              comment &&
-              !existingComments.some(
-                (c: ITaskCommentDTO) => c.id === comment.id
-              )
-            ) {
-              return {
-                ...current,
-                comments: [...existingComments, comment],
-              };
-            }
-            return current;
-          });
-        }
-      } else if (type === 'comment:deleted') {
-        const deletePayload = payload as unknown as {
-          taskId: string;
-          commentId: string;
-          task?: ITaskItemDTO;
-        };
-        const { taskId, commentId, task: updatedTask } = deletePayload;
-        if (taskId) {
-          setTasks((prev) =>
-            prev.map((t) =>
-              t.id === taskId
-                ? updatedTask || {
-                    ...t,
-                    comments: (t.comments || []).filter(
-                      (c: ITaskCommentDTO) => c.id !== String(commentId)
-                    ),
-                  }
-                : t
-            )
-          );
-
-          setSelectedDiscussionTask((current) => {
-            if (!current || current.id !== taskId) return current;
-            if (updatedTask) return updatedTask;
-            return {
-              ...current,
-              comments: (current.comments || []).filter(
-                (c: ITaskCommentDTO) => c.id !== String(commentId)
-              ),
-            };
-          });
-        }
-      }
-    };
-
-    window.addEventListener('dzf:realtime', handleRealtimeEvent);
-    return () => {
-      window.removeEventListener('dzf:realtime', handleRealtimeEvent);
-    };
-  }, [fetchArchivedTasks]);
+  );
 
   const handleUpdateTaskStatus = async (id: string, newStatus: KanbanStatus) => {
     try {
@@ -370,8 +255,7 @@ export default function TasksWorkspaceClient({
     user.role === 'country_manager';
 
   return (
-    <AppShell user={user} activeNavId="tasks">
-      <Box sx={{ maxWidth: 1400, mx: 'auto', p: { xs: 2, md: 3.5 } }}>
+    <Box sx={{ maxWidth: 1400, mx: 'auto', p: { xs: 2, md: 3.5 } }}>
         {/* Breadcrumb & Header Title */}
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, flexWrap: 'wrap', gap: 2 }}>
           <Box>
@@ -395,29 +279,16 @@ export default function TasksWorkspaceClient({
           </Box>
 
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-            <Chip
+            <DZFButton
+              variant="secondary"
               size="small"
-              icon={
-                <Box
-                  sx={{
-                    width: 7,
-                    height: 7,
-                    borderRadius: '50%',
-                    bgcolor: '#16a34a',
-                    boxShadow: '0 0 6px rgba(22, 163, 74, 0.6)',
-                    ml: 0.75,
-                  }}
-                />
-              }
-              label="Live Sync Active"
-              sx={{
-                bgcolor: '#f0fdf4',
-                color: '#15803d',
-                fontWeight: 700,
-                fontSize: '0.75rem',
-                border: '1px solid #bbf7d0',
-              }}
-            />
+              onClick={() => void fetchRemoteTasks(true)}
+              disabled={isRefreshing}
+              startIcon={<RefreshIcon size={15} />}
+              sx={{ fontWeight: 700 }}
+            >
+              {isRefreshing ? 'Refreshing...' : 'Refresh'}
+            </DZFButton>
 
             <DZFButton
               variant="secondary"
@@ -509,7 +380,6 @@ export default function TasksWorkspaceClient({
           </Alert>
         </Snackbar>
       </Box>
-    </AppShell>
   );
 }
 

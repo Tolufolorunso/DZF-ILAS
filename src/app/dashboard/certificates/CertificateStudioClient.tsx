@@ -30,7 +30,6 @@ import {
   Tooltip,
   IconButton,
 } from '@mui/material';
-import AppShell from '@/components/layout/AppShell';
 import { CertificateVectorCanvas } from '@/components/certificates/CertificateVectorCanvas';
 import {
   exportCertificateAsSvg,
@@ -70,7 +69,6 @@ interface CertificateStudioClientProps {
 }
 
 export default function CertificateStudioClient({
-  user,
   initialCertificates,
 }: CertificateStudioClientProps) {
   // Navigation / Tabs
@@ -363,7 +361,7 @@ export default function CertificateStudioClient({
   };
 
   return (
-    <AppShell user={user}>
+    <>
       {/* Global Print-specific CSS */}
       <style jsx global>{`
         @media print {
@@ -1231,6 +1229,6 @@ export default function CertificateStudioClient({
           </Alert>
         </Snackbar>
       </Box>
-    </AppShell>
+    </>
   );
 }

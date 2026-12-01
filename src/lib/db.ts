@@ -1,7 +1,6 @@
 import mongoose, { Mongoose } from 'mongoose';
 
 const MONGODB_URI =
-  process.env.MONGODB_URI_LOCAL ||
   process.env.MONGODB_URI ||
   'mongodb://127.0.0.1:27017/dzuelsDB';
 
@@ -44,7 +43,7 @@ export async function connectDB(): Promise<Mongoose> {
       serverSelectionTimeoutMS: 5000,
       socketTimeoutMS: 45000,
       connectTimeoutMS: 10000,
-      heartbeatFrequencyMS: 10000,
+      heartbeatFrequencyMS: 30000,
     };
 
     cached.promise = mongoose.connect(MONGODB_URI, opts).then((mongooseInstance) => {

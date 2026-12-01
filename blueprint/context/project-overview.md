@@ -1,6 +1,6 @@
 # DZF-ILAS - Project Overview
 
-<!-- blueprint:source-hash a09bb2f8587a22b6535152993e02161f25cdd3fd0794a6120c82666413d68ef5 -->
+<!-- blueprint:source-hash 6d98bfef5d355de44b3bc69829e2e909e8dd978919eaa6dc402c9a5cea4049c3 -->
 
 > Centralized internal staff workspace and REST API backend for the Dzuels Educational Foundation (DZF), managing academic library cataloging, patron identity, circulation, digital literacy academy operations, and Admin-controlled public transparency views.
 
@@ -27,7 +27,7 @@ DZF operates an academic library and digital academy in Nigeria (2,300+ monograp
 - **Workstation & Device Policy:** Mobile/tablet browser access to `/dashboard/*` and `/auth/*` is blocked by default (`allowMobileWebAccess: false`), toggled via `/dashboard/admin`. `/public/*`, `/`, and `/api/*` remain accessible on all devices; half-screen Windows touch laptops remain permitted.
 - **Public Governance:** Strictly `user.role === 'admin'` controls `/dashboard/annual-stats` and `PublicPageConfig` records. Laptop pairing (`assignedLaptop` `1-15`) remains untouched inside `/dashboard/cohorts`.
 - **Dual-Mode API & Hardware:** HTTP-only `ils_token` cookies + Android `Authorization: Bearer <token>`; USB/Bluetooth barcode scanners + Xprinter XP-365B 60mm x 40mm isolated iframe thermal labels.
-- **Task Governance & Hosting:** Creator-only archiving/deletion with 30-day TTL purge; deployed on Vercel with pooled Mongoose connections and `vercel.json` headers.
+- **Task Governance & Hosting:** Creator-only archiving/deletion with 30-day TTL purge; deployed on Vercel with pooled Mongoose connections (`heartbeatFrequencyMS: 30000`), single outer `AppShell`, zero background polling or browser SSE streams (`60s`-cooled tab-focus + manual/action sync), and `vercel.json` headers.
 
 ## Features
 
@@ -82,7 +82,8 @@ DZF operates an academic library and digital academy in Nigeria (2,300+ monograp
 49. **PublicPageConfig, Admin Controls & 100% DB Stats** - `PublicPageConfig` schema (`stats`, `legacy-cohorts`, custom slugs), strictly `admin`-only studio in `/dashboard/admin`, and 25-collection PII-redacted aggregator.
 50. **Zero-Auth Public Planning Pages (`/public/[page]`)** - Middleware-exempt, mobile-open, `noindex, nofollow` `/public/stats`, `/public/legacy-cohorts`, and Admin custom pages.
 51. **Public Portal Consolidation (`/public/*`) & Cohort/Stats Streamlining** - Move `/transcomm*`, `/certificates/verify/[code]`, and `/competitions/reading/result` plus `/public/` landing inside `src/app/public/` with compatibility redirects and SEO isolation for TransComm; leave laptop pairing untouched; merge duplicate Annual Stats cohort tables; unify Cohort Attendance % across Cohorts/Annual/Public; and trim internal DB plumbing counters from `/public/stats`.
-52. **Full-App Bug Fixes, Security Hardening & Staff Workspace Ergonomics** - Eliminate TransComm Markdown XSS, bind Certificates Studio dynamically to real `CohortGroup`/`Cohort` batches + fix tab stale fetches, fix `SubmitSummaryModal` `?q=`, include overdue loans in `Active Loans` + name search + `renewalsCount`, fix Task Admin `currentUser`/delete confirmations, fix mixed-case `outOfClass` cohort mutations, standardize `?redirect=` & open-redirect checks, wire `Ctrl + K` Quick Lookup & Dashboard Hero navigation, clean nested `<AppShell>` & half-screen touch detection, unify Toasts/confirmations & SSE cleanup/resync, and polish Acquire/Inventory/Attendance/Leaderboard/Calendar/Competitions/Cohorts/PublicPages UX.
+52. **Zero-Polling Action & Focus Sync Architecture** - Remove `/api/stream` `EventSource` connections, `5s` retries, `dzf:realtime` -> `/api/public/stats` refetches, and all `setInterval` loops (`30s` notifications, `15s` Task Board, `8s` Admin tasks, `10s` Daily Actions, `60s` Competition countdown); enforce mount, post-mutation, manual Refresh/bell, and `60s`-cooled tab-focus sync; remove redundant nested `<AppShell>` wrappers; and tune `heartbeatFrequencyMS` to `30000` in `src/lib/db.ts`.
+53. **Full-App Bug Fixes, Security Hardening & Staff Workspace Ergonomics** - Eliminate TransComm Markdown XSS, bind Certificates Studio dynamically to real `CohortGroup`/`Cohort` batches + fix tab stale fetches, fix `SubmitSummaryModal` `?q=`, include overdue loans in `Active Loans` + name search + `renewalsCount`, fix Task Admin `currentUser`/delete confirmations, fix mixed-case `outOfClass` cohort mutations, standardize `?redirect=` & open-redirect checks, wire `Ctrl + K` Quick Lookup & Dashboard Hero navigation, fix half-screen touch detection, unify Toasts/confirmations + mark-read navigation, and polish Acquire/Inventory/Attendance/Leaderboard/Calendar/Competitions/Cohorts/PublicPages UX.
 
 ## Data model
 
@@ -113,7 +114,7 @@ DZF operates an academic library and digital academy in Nigeria (2,300+ monograp
 
 ### Task, DailyAction, Event, Notification, FoundationPreset & SystemSetting
 - **Task:** `title`, `description?`, `dueDate?`, `priority`, `status` (`'todo' | 'inProgress' | 'completed' | 'archived'`), `assignedBy`, `assignedTo`, `targetGroup?`, `isSelfAssigned`, `isPrivate`, `archivedAt?` (30-day TTL), `comments`
-- **DailyAction / Event / Notification / FoundationPreset / SystemSetting:** Same-day reversible action log (`midnight` cutoff), 30/14/7-day Event alerts, SSE-backed Notifications, annual/school/track presets, singleton `SystemSetting` (`externalAttendanceApiKey`, `attributedStaffName`, `allowMobileWebAccess`).
+- **DailyAction / Event / Notification / FoundationPreset / SystemSetting:** Same-day reversible action log (`midnight` cutoff), 30/14/7-day Event alerts, action/focus-synced Notifications, annual/school/track presets, singleton `SystemSetting` (`externalAttendanceApiKey`, `attributedStaffName`, `allowMobileWebAccess`).
 
 ### PublicPageConfig (Public Portal Governance)
 - `slug` (unique lowercase kebab-case; reserves `api`, `admin`, `login`, `auth`, `dashboard`, `public`, `transcomm`, `certificates`, `competitions`), `title`, `subtitle?`, `enabled`, `isBuiltIn`
@@ -123,8 +124,8 @@ DZF operates an academic library and digital academy in Nigeria (2,300+ monograp
 
 - **Next.js 16 (App Router) + React 19 + TypeScript (strict):** SSR layouts, dynamic Route Handlers, route-group SEO isolation, strict contracts.
 - **Material UI (`@mui/material`, `@mui/material-nextjs`) + Emotion:** Custom academic SaaS component system.
-- **MongoDB & Mongoose:** Pooled singleton connections, compound indexes, 30-day TTL archive index.
-- **Integrations & Media:** Cloudinary, Google Sheets API v4, JsBarcode, Xprinter XP-365B iframe thermal print, Server-Sent Events (`/api/stream`), Browser Web Push & `BarcodeDetector` API.
+- **MongoDB & Mongoose:** Pooled singleton connections (`heartbeatFrequencyMS: 30000`), compound indexes, 30-day TTL archive index.
+- **Integrations & Media:** Cloudinary, Google Sheets API v4, JsBarcode, Xprinter XP-365B iframe thermal print, zero-polling action/focus sync (`60s` cooldown), Browser Web Push & `BarcodeDetector` API.
 
 ## Monetization
 

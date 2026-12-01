@@ -11,7 +11,6 @@ import Tab from '@mui/material/Tab';
 import Chip from '@mui/material/Chip';
 import Alert from '@mui/material/Alert';
 import { dzfColors } from '@/theme/colors';
-import { AppShell } from '@/components/layout/AppShell';
 import DZFButton from '@/components/ui/DZFButton';
 import DZFBadge from '@/components/ui/DZFBadge';
 import DZFStatCard from '@/components/ui/DZFStatCard';
@@ -23,7 +22,9 @@ import {
   ClockIcon,
   BarcodeIcon,
   TrophyIcon,
+  RefreshIcon,
 } from '@/components/ui/DZFIcons';
+import { useVisibilityFocusSync } from '@/lib/sync/useVisibilityFocusSync';
 import type { ITokenPayload } from '@/lib/auth/jwt';
 import type {
   ISystemStats,
@@ -93,18 +94,11 @@ export default function AdminControlCenterClient({
 
   // Feedback banner
   const [notification, setNotification] = React.useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [isRefreshingTasks, setIsRefreshingTasks] = React.useState<boolean>(false);
 
-  const handleLogout = async () => {
+  const refreshTasks = React.useCallback(async (showSpinner = false) => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
-    } finally {
-      router.push('/auth/login');
-      router.refresh();
-    }
-  };
-
-  const refreshTasks = async () => {
-    try {
+      if (showSpinner) setIsRefreshingTasks(true);
       const res = await fetch('/api/admin/tasks');
       const data = await res.json();
       if (data.success && data.tasks) {
@@ -112,19 +106,18 @@ export default function AdminControlCenterClient({
       }
     } catch (e) {
       console.error('Failed to reload tasks:', e);
+    } finally {
+      if (showSpinner) setIsRefreshingTasks(false);
     }
-  };
+  }, []);
 
-  // Live polling for tasks when viewing Operational Tasks tab
-  React.useEffect(() => {
-    if (tabIndex !== 3) return;
-    const timer = setInterval(() => {
-      if (typeof document !== 'undefined' && !document.hidden && !selectedEditTask && !taskDialogOpen) {
-        refreshTasks();
-      }
-    }, 8000);
-    return () => clearInterval(timer);
-  }, [tabIndex, selectedEditTask, taskDialogOpen]);
+  useVisibilityFocusSync(
+    () => void refreshTasks(false),
+    {
+      enabled: tabIndex === 3 && !selectedEditTask && !taskDialogOpen,
+      cooldownMs: 60_000,
+    }
+  );
 
   // Lock toggle handler
   const handleToggleLock = async (lock: boolean, reason: string) => {
@@ -295,13 +288,7 @@ export default function AdminControlCenterClient({
   );
 
   return (
-    <AppShell
-      activeNavId="admin"
-      staffName={user.name || user.username}
-      staffRole={user.role.toUpperCase()}
-      onLogout={handleLogout}
-    >
-      <Box sx={{ maxWidth: 1300, mx: 'auto', pb: 8 }}>
+    <Box sx={{ maxWidth: 1300, mx: 'auto', pb: 8 }}>
         {/* Header Executive Banner */}
         <Card
           sx={{
@@ -744,9 +731,20 @@ export default function AdminControlCenterClient({
                   Drag and drop tasks between lanes to track institutional workflow and maintenance
                 </Typography>
               </Box>
-              <DZFButton variant="primary" size="small" onClick={() => setTaskDialogOpen(true)}>
-                + Assign New Task
-              </DZFButton>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <DZFButton
+                  variant="secondary"
+                  size="small"
+                  onClick={() => void refreshTasks(true)}
+                  disabled={isRefreshingTasks}
+                  startIcon={<RefreshIcon size={15} />}
+                >
+                  {isRefreshingTasks ? 'Refreshing...' : 'Refresh Tasks'}
+                </DZFButton>
+                <DZFButton variant="primary" size="small" onClick={() => setTaskDialogOpen(true)}>
+                  + Assign New Task
+                </DZFButton>
+              </Box>
             </Box>
 
             <TaskKanbanBoard
@@ -867,6 +865,5 @@ export default function AdminControlCenterClient({
           onSubmit={handleCreateEvent}
         />
       </Box>
-    </AppShell>
   );
 }

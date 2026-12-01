@@ -16,11 +16,10 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import Alert from '@mui/material/Alert';
 import Tooltip from '@mui/material/Tooltip';
-import Switch from '@mui/material/Switch';
-import FormControlLabel from '@mui/material/FormControlLabel';
 import CircularProgress from '@mui/material/CircularProgress';
 import Pagination from '@mui/material/Pagination';
 import { dzfColors } from '@/theme/colors';
+import { useVisibilityFocusSync } from '@/lib/sync/useVisibilityFocusSync';
 import DZFButton from '@/components/ui/DZFButton';
 import DZFBadge from '@/components/ui/DZFBadge';
 import {
@@ -59,7 +58,6 @@ export default function DailyActionsClient({
   const [typeFilter, setTypeFilter] = React.useState<string>('all');
   const [page, setPage] = React.useState<number>(1);
   const [isLoading, setIsLoading] = React.useState<boolean>(false);
-  const [autoRefresh, setAutoRefresh] = React.useState<boolean>(true);
   const [notification, setNotification] = React.useState<{
     type: 'success' | 'error';
     message: string;
@@ -116,16 +114,11 @@ export default function DailyActionsClient({
     fetchActions(true);
   }, [fetchActions]);
 
-  // Live Auto-Refresh polling (every 10 seconds if enabled and viewing today)
-  React.useEffect(() => {
-    if (!autoRefresh || !isSelectedDayToday) return;
-
-    const timer = setInterval(() => {
-      fetchActions(false);
-    }, 10000);
-
-    return () => clearInterval(timer);
-  }, [autoRefresh, isSelectedDayToday, fetchActions]);
+  // Throttled focus refresh when viewing today's action ledger
+  useVisibilityFocusSync(
+    () => void fetchActions(false),
+    { enabled: isSelectedDayToday, cooldownMs: 60_000 }
+  );
 
   // Handle Undo execution
   const handleConfirmUndo = async () => {
@@ -315,21 +308,6 @@ export default function DailyActionsClient({
           </Box>
 
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={autoRefresh}
-                  onChange={(e) => setAutoRefresh(e.target.checked)}
-                  color="warning"
-                  size="small"
-                />
-              }
-              label={
-                <Typography variant="caption" sx={{ color: 'rgba(255, 255, 255, 0.9)', fontWeight: 600 }}>
-                  Auto-Refresh (10s)
-                </Typography>
-              }
-            />
             <DZFButton
               variant="secondary"
               size="small"

@@ -10,7 +10,6 @@ import Grid from '@mui/material/Grid';
 
 import { dzfColors } from '@/theme/colors';
 import {
-  AppShell,
   PageHeader,
   DZFStatCard,
   ClockIcon,
@@ -33,7 +32,6 @@ interface SummaryClientProps {
 }
 
 export default function SummaryClient({
-  user,
   initialStats,
 }: SummaryClientProps) {
   const [tab, setTab] = React.useState<number>(0);
@@ -53,8 +51,7 @@ export default function SummaryClient({
   }, []);
 
   return (
-    <AppShell activeNavId="summaries" user={user}>
-      <Box sx={{ p: { xs: 2, sm: 3, md: 4 }, maxWidth: 1400, mx: 'auto' }}>
+    <Box sx={{ p: { xs: 2, sm: 3, md: 4 }, maxWidth: 1400, mx: 'auto' }}>
         {/* Header with quick action */}
         <PageHeader
           title="Book Summary Moderation"
@@ -203,6 +200,5 @@ export default function SummaryClient({
           }}
         />
       </Box>
-    </AppShell>
   );
 }

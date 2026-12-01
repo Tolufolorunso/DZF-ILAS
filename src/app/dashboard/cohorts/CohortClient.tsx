@@ -34,7 +34,6 @@ import {
   LaptopAllocationSummary,
 } from '@/lib/cohorts/service';
 import { GoogleSheetsConnectionStatus, GoogleSheetsSyncResult } from '@/lib/cohorts/googleSheets';
-import { AppShell } from '@/components/layout/AppShell';
 import { DZFStatCard } from '@/components/ui/DZFStatCard';
 import {
   UsersIcon,
@@ -501,15 +500,14 @@ export default function CohortClient({
   };
 
   return (
-    <AppShell user={user} activeNavId="cohorts">
-      <Box
-        sx={{
-          minHeight: '100vh',
-          p: { xs: 2, sm: 3, md: 4 },
-          background:
-            'radial-gradient(circle at 10% 20%, rgba(214, 167, 43, 0.16) 0%, rgba(252, 248, 236, 0.95) 45%, rgba(245, 247, 250, 0.98) 100%)',
-        }}
-      >
+    <Box
+      sx={{
+        minHeight: '100vh',
+        p: { xs: 2, sm: 3, md: 4 },
+        background:
+          'radial-gradient(circle at 10% 20%, rgba(214, 167, 43, 0.16) 0%, rgba(252, 248, 236, 0.95) 45%, rgba(245, 247, 250, 0.98) 100%)',
+      }}
+    >
         {/* Header Section */}
         <Box sx={{ mb: 3 }}>
           <Typography
@@ -1911,6 +1909,5 @@ export default function CohortClient({
           preparedBy={user.name || user.username || 'Library Staff'}
         />
       </Box>
-    </AppShell>
   );
 }

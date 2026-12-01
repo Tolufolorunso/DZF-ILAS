@@ -21,7 +21,6 @@ import {
   MonthlyLeaderboardResult,
   InactivePatronResult,
 } from '@/lib/activity/service';
-import { AppShell } from '@/components/layout/AppShell';
 import { DZFStatCard } from '@/components/ui/DZFStatCard';
 import {
   TrophyIcon,
@@ -60,7 +59,6 @@ const MONTH_NAMES = [
 ];
 
 export function LeaderboardClient({
-  user,
   initialYear,
   initialMonth,
   initialLeaderboard,
@@ -170,8 +168,7 @@ export function LeaderboardClient({
   };
 
   return (
-    <AppShell user={user} activeNavId="analytics">
-      <Box sx={{ maxWidth: 1400, mx: 'auto', p: { xs: 2, md: 3.5 } }}>
+    <Box sx={{ maxWidth: 1400, mx: 'auto', p: { xs: 2, md: 3.5 } }}>
         {/* Workspace Header */}
         <Box
           sx={{
@@ -460,7 +457,6 @@ export function LeaderboardClient({
           </DialogActions>
         </Dialog>
       </Box>
-    </AppShell>
   );
 }
 
